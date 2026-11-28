@@ -21,7 +21,7 @@
 .eloroll{display:grid;justify-items:center;gap:8px;font-family:'IBM Plex Mono',monospace}.eloroll .dg{display:inline-block;width:1.1em;height:1.3em;overflow:hidden;background:var(--panel2);border-radius:5px;margin:0 2px;font-size:30px;line-height:1.3em;text-align:center;vertical-align:top}.eloroll .edigs{display:flex;justify-content:center}.eloroll .rl{display:flex;flex-direction:column}.eloroll .rl span{height:1.3em}.ebar{width:150px;height:6px;background:var(--panel2);border-radius:3px;overflow:hidden}.ebar i{display:block;height:100%;width:50%}.ebar i.up{background:var(--good)}.ebar i.down{background:var(--bad)}
 .tabs{margin:0 auto 4px}.keys{display:grid;gap:6px;max-height:52vh;overflow:auto}.krow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.kk{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.kcap{min-width:34px;text-align:center;padding:3px 8px;border:1px solid var(--line);border-radius:6px;font-family:'IBM Plex Mono',monospace;font-size:12px}.kcap.wait{border-color:var(--warn);color:var(--warn)}
 #signcv.full{position:fixed;inset:0;width:100%;height:100%;z-index:0}.loadtxt{position:fixed;left:0;right:0;bottom:9%;text-align:center;font:600 13px var(--f-mono,monospace);letter-spacing:.18em;text-transform:uppercase;color:var(--muted);z-index:1}.ldots::after{content:'';animation:ldots 2.4s steps(4) infinite}@keyframes ldots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
-.achgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.achtile{border:1px solid var(--line);border-radius:10px;padding:8px 6px;display:grid;justify-items:center;gap:5px;text-align:center;font-size:12px}.achtile.done{border-color:var(--accent);background:rgba(77,163,255,.12)}.achic{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 13px var(--f-mono,monospace);border:2px solid var(--accent);color:var(--accent)}.achic.done{background:var(--accent);color:#04101f}.achic.lock{border-color:#33415e;color:#5b6a88}.achbar{width:100%;height:6px;border-radius:3px;background:var(--panel2);overflow:hidden;border:1px solid var(--line)}.achbar i{display:block;height:100%;background:var(--accent)}
+.achgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.achtile{border:1px solid var(--line);border-radius:10px;padding:8px 6px;display:grid;justify-items:center;gap:5px;text-align:center;font-size:12px}.achtile.done{border-color:var(--accent);background:rgba(77,163,255,.12)}.achic{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 13px var(--f-mono,monospace);border:2px solid var(--accent);color:var(--accent)}.achic.done{background:var(--accent);color:#04101f}.achic.lock{border-color:#33415e;color:#5b6a88}.achbar{width:100%;height:6px;border-radius:3px;background:var(--panel2);overflow:hidden;border:1px solid var(--line)}.achbar i{display:block;height:100%;background:var(--accent)}button.achtile{font:inherit;color:inherit;background:none;cursor:pointer}button.achtile:hover{border-color:var(--accent)}.achtile.sel{box-shadow:0 0 0 2px var(--accent) inset}.achbar{display:block}.achic.badge{border:0;width:30px;height:30px;padding:0}.achic svg,.av-badge svg{width:100%;height:100%;display:block}.achic.badge.lock{filter:grayscale(1);opacity:.55}.achinfo{position:relative;margin-top:10px;border:1px solid var(--accent);border-radius:12px;background:var(--panel2);padding:12px 36px 12px 12px;display:flex;gap:12px;align-items:flex-start;text-align:left}.achinfo .x{position:absolute;top:6px;right:6px}.achinfo .achic{flex:none}.achinfo p{margin:4px 0 0;font-size:13px}.achinfo .sub{font-size:12px}.achst{font-size:11.5px;border:1px solid var(--line);border-radius:99px;padding:1px 8px;color:var(--muted);white-space:nowrap}.achst.ok{border-color:var(--accent);color:var(--accent)}.avwrap{position:relative;width:96px;margin:0 auto}.av-badge.podium{right:auto;left:-6px}.av-badge{position:absolute;right:-6px;bottom:-4px;width:36px;height:36px;border-radius:50%;padding:0;border:3px solid var(--panel);background:none;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.5)}.av-badge:hover,.av-badge.sel{border-color:var(--accent)}
 .dchips{display:flex;flex-wrap:wrap;gap:6px}.dchip{display:flex;flex-direction:column;align-items:center;border:1px solid var(--line);border-radius:8px;padding:4px 6px;font-size:12px;min-width:56px}.dchip.low{border-color:var(--warn)}
 .scard{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.scard b{display:block;font-size:18px}
 h2 .lnk{font:inherit;color:inherit;text-decoration:underline dotted;text-underline-offset:4px}
@@ -316,7 +316,9 @@ input.txt:focus{border-color:var(--accent);outline:none}
 <div id="pchipWrap"></div>
 <div id="ver" hidden></div>
 <audio id="mMenu" src="astrosong.mp3" preload="auto"></audio>
-<audio id="mGame" src="gamesong.mp3" preload="auto"></audio>
+<audio id="mGame" src="battle1.mp3" preload="auto"></audio>
+<audio id="mGame2" src="battle2.mp3" preload="auto"></audio>
+<audio id="mTree" src="treesong.mp3" preload="auto"></audio>
 
 <script>
 'use strict';
@@ -424,7 +426,7 @@ const tN=t=>L(TECH[t].n,TECH[t].r),tD=t=>L(TECH[t].d,TECH[t].rd),tBr=t=>L(TECH[t
 const rN=r=>L(RINFO[r].n,RINFO[r].r);
 const plName=pl=>L(pl.name,pl.r);
 // the player's profile: username, picture and Elo (stored on this device)
-const GAME_VERSION='ver. 0.2.3';
+const GAME_VERSION='ver. 0.2.4';
 // games: online games played (Elo is shown after the first); uid: the signed-in account, if any
 const profile={name:'Player',pic:'',elo:1000,games:0,uid:null};
 try{Object.assign(profile,JSON.parse(localStorage.getItem('jopium-profile')||'{}'));}catch(e){}
@@ -507,24 +509,52 @@ const keyLabel=k=>({Enter:'Enter',Escape:'Esc',ArrowUp:'↑',ArrowDown:'↓',Arr
 const actionOf=k=>{k=normKey(k);for(const [a] of KEY_ACTIONS)if(settings.keys[a].includes(k))return a;return null;};
 function saveSettings(){try{localStorage.setItem('jopium-settings',JSON.stringify(settings));}catch(e){}}
 let AC=null,gameClosed=false;
-// music: one song in the menu, another during a match. Only one plays at a time: the old one fades out
-// (about 2 s), then the new one fades in (1.5 s). Each loop also fades out at its end and back in at its start.
-const TRACKS={menu:{el:$('#mMenu'),g:0,target:0,rate:1},game:{el:$('#mGame'),g:0,target:0,rate:1}};
-for(const k in TRACKS){const t=TRACKS[k];t.name=k;t.el.volume=0;t.el.addEventListener('ended',()=>{if(curTrack===t){t.el.currentTime=0;t.g=0;t.el.play().catch(()=>{});}});}
-let curTrack=null,musicLast=performance.now();
+// music: one song in the menu, another during a match, a calm one while the tech tree is open. Only one plays at a time:
+// the old one fades out (about 2 s), then the new one fades in (1.5 s). Each loop also fades out at its end and back in at its start.
+// Opening a menu (settings and the like) during a match muffles the music: the highs fade away, it gets quieter and slows down a little.
+// A match has two battle songs that take turns: it starts on a random one, and each time one ends the other plays. Coming back from
+// the tech tree, the battle song carries on where it was.
+const BATTLE=[$('#mGame'),$('#mGame2')];
+const TRACKS={menu:{el:$('#mMenu'),g:0,target:0,rate:1},game:{el:BATTLE[0],g:0,target:0,rate:1,keep:true},tree:{el:$('#mTree'),g:0,target:0,rate:1}};
+const MUSIC_ELS=[$('#mMenu'),...BATTLE,$('#mTree')];
+MUSIC_ELS.forEach(el=>{el.volume=0;el.preservesPitch=false;});
+for(const k in TRACKS){const t=TRACKS[k];t.name=k;}
+// a song that reached its end: battle songs hand over to the next one, the others start again
+function songEnded(el){const t=curTrack;if(!t||t.el!==el||!el.ended)return;
+  if(t.name==='game')t.el=BATTLE[(BATTLE.indexOf(el)+1)%BATTLE.length];
+  try{t.el.currentTime=0;}catch(e){}t.g=0;t.el.play().catch(()=>{});}
+for(const el of MUSIC_ELS)el.addEventListener('ended',()=>songEnded(el));
+let musicMatch=null;
+let curTrack=null,musicLast=performance.now(),muf=0,musFilter=null;
+const MUF_HZ=600,MUF_VOL=.45,MUF_RATE=.85;
+// once sound is allowed, the music runs through a low-pass filter for the muffle (needs the page served over http/https)
+function musicRoute(){
+  if(musFilter||!AC||!/^https?:/.test(location.protocol))return;
+  try{musFilter=AC.createBiquadFilter();musFilter.type='lowpass';musFilter.frequency.value=20000;musFilter.Q.value=.8;musFilter.connect(AC.destination);
+    for(const el of MUSIC_ELS)AC.createMediaElementSource(el).connect(musFilter);}catch(e){}
+}
 function musicTick(){
   const now=performance.now(),dt=Math.min(.25,(now-musicLast)/1000);musicLast=now;
-  const want=gameClosed||pageHidden||settings.music<=0?null:G?'game':'menu';
+  const ovEl=document.getElementById('overlay'),inMenu=!!G&&!ovEl.hidden&&!['end','achpop'].includes(ovEl.dataset.view);
+  muf=inMenu?Math.min(1,muf+dt/.4):Math.max(0,muf-dt/.6);
+  if(musFilter)musFilter.frequency.setTargetAtTime(20000*Math.pow(MUF_HZ/20000,muf),AC.currentTime,.03);
+  const want=gameClosed||pageHidden||settings.music<=0?null:G?(document.getElementById('techscr').hidden?'game':'tree'):'menu';
   if(curTrack&&curTrack.name!==want){curTrack.target=0;curTrack.rate=1/2;if(curTrack.g<=0){curTrack.el.pause();curTrack=null;}}
-  if(!curTrack&&want){curTrack=TRACKS[want];curTrack.g=0;try{curTrack.el.currentTime=0;}catch(e){}curTrack.el.play().catch(()=>{});}
+  if(!curTrack&&want){curTrack=TRACKS[want];curTrack.g=0;
+    // a new match picks a random battle song; within a match the battle song resumes where it was
+    if(want==='game'&&musicMatch!==G){musicMatch=G;curTrack.el=BATTLE[Math.floor(Math.random()*BATTLE.length)];try{curTrack.el.currentTime=0;}catch(e){}}
+    else if(!curTrack.keep){try{curTrack.el.currentTime=0;}catch(e){}}
+    curTrack.el.play().catch(()=>{});}
   if(curTrack&&curTrack.name===want){
     const el=curTrack.el,left=(el.duration||Infinity)-el.currentTime;
     curTrack.rate=1/1.5;curTrack.target=left<1.5?0:1;
-    if(el.paused&&audioReady)el.play().catch(()=>{});
+    if(el.ended)songEnded(el);else if(el.paused&&audioReady)el.play().catch(()=>{});
   }
+  for(const el of MUSIC_ELS)if(!Object.values(TRACKS).some(t=>t.el===el)&&!el.paused){el.pause();el.volume=0;}
   for(const t of Object.values(TRACKS)){
     if(t.g<t.target)t.g=Math.min(t.target,t.g+t.rate*dt);else if(t.g>t.target)t.g=Math.max(t.target,t.g-t.rate*dt);
-    t.el.volume=Math.max(0,Math.min(1,t.g*settings.music*duck));
+    t.el.volume=Math.max(0,Math.min(1,t.g*settings.music*duck*(1-(1-MUF_VOL)*muf)));
+    const r=1-(1-MUF_RATE)*muf;if(Math.abs(t.el.playbackRate-r)>.004||(muf===0&&t.el.playbackRate!==1))t.el.playbackRate=muf===0?1:r;
   }
 }
 setInterval(musicTick,50);
@@ -538,6 +568,7 @@ function audioInit(){
   audioReady=true;
   if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}
   if(AC&&AC.state==='suspended')AC.resume();
+  musicRoute();
   if(curTrack&&curTrack.el.paused&&!gameClosed)curTrack.el.play().catch(()=>{});
 }
 document.addEventListener('pointerdown',audioInit,{capture:true});
@@ -748,9 +779,31 @@ function freshName(){
 }
 function newWorker(pid,node){return {id:UID++,name:freshName(),owner:pid,node,path:[],task:'idle',ref:null,then:null,tech:null,trail:null};}
 const STR=64; // how far station icons sit from their asteroid
+/* Spots around a tile: 1st–4th for buildings, the 5th (and on) for a leviathan being built or a settled charger once all 4
+   building spots are taken. A leviathan build or a settled charger takes the first free spot like any building; when a 4th
+   regular building is added while one of them sits in spots 1–4, it moves to the 5th spot and the new building takes its place. */
+const slotXY=i=>{const a=-Math.PI*.78+i*.62;return [Math.cos(a)*STR,Math.sin(a)*STR];};
+function slotUsers(n){
+  n.stations.forEach((s,i)=>{if(s.slot==null)s.slot=i;});
+  return [...n.stations,...G.fleets.filter(f=>f.node===n.id&&f.cls==='charger'&&f.settled)];
+}
+const firstFree=(used,from=0)=>{let i=from;while(used.has(i))i++;return i;};
+function setSlot(u,i){u.slot=i;if(u.uid!=null){const [x,y]=slotXY(i);u.ox=u.bx=x;u.oy=u.by=y;}}
+function takeSlot(n,kind){
+  const us=slotUsers(n),used=new Set(us.map(u=>u.slot));
+  const extras=us.filter(u=>(u.uid==null||ST[u.type].noSlot)&&u.slot<SLOTS).sort((a,b)=>a.slot-b.slot);
+  if(kind==='regular'&&extras.length&&(n.stations.filter(s=>!ST[s.type].noSlot).length>=SLOTS-1||firstFree(used)>=SLOTS)){
+    // the 4th building (or no spot left in 1–4): leviathans and settled chargers there move out to the 5th spot and on
+    const out=n.stations.filter(s=>!ST[s.type].noSlot).length>=SLOTS-1?extras:extras.slice(-1);
+    for(const u of out){used.delete(u.slot);const i=firstFree(used,SLOTS);used.add(i);u.freed=u.slot;setSlot(u,i);}
+    const freed=out.map(u=>u.freed).filter(x=>x!=null);out.forEach(u=>delete u.freed);
+    if(freed.length)return Math.min(...freed);
+  }
+  const i=firstFree(used);return i<SLOTS?i:firstFree(used,SLOTS);
+}
 function newStation(n,type,extra){
-  const i=n.stations.length,a=-Math.PI*.78+i*.62;
-  const s={uid:UID++,type,state:'build',work:ST[type].t,hp:0,maxHp:ST[type].hp||0,queue:[],hangar:emptyHangar(),charge:0,aim:null,ox:Math.cos(a)*STR,oy:Math.sin(a)*STR,bx:Math.cos(a)*STR,by:Math.sin(a)*STR};
+  const i=takeSlot(n,ST[type].noSlot?'extra':'regular'),[x,y]=slotXY(i);
+  const s={uid:UID++,type,state:'build',work:ST[type].t,hp:0,maxHp:ST[type].hp||0,queue:[],hangar:emptyHangar(),charge:0,aim:null,slot:i,ox:x,oy:y,bx:x,by:y};
   return Object.assign(s,extra||{});
 }
 const emptyHangar=()=>Object.fromEntries(CLS.map(c=>[c,[]]));
@@ -885,6 +938,7 @@ function canBuild(pid,n,type){
     if(G.mode==='conquest')return L('No leviathans in Conquest','В «Завоевании» левиафанов нет');
     if(P(pid).gold<ST.levi.gold)return L('Needs 100 starium','Нужно 100 стариума');
     if(n.stations.some(x=>x.type==='levi'))return L('A leviathan is already being built here','Здесь уже строится левиафан');
+    if(G.fleets.some(f=>f.owner===pid&&f.node===n.id&&f.cls==='charger'&&f.settled))return L('Your settled charger is on this tile','На этой клетке сидит ваш зарядчик');
   }
   if(!ST[type].noSlot&&n.stations.filter(x=>!ST[x.type].noSlot).length>=SLOTS)return L('All 4 build slots are used','Все 4 места для станций заняты');
   if(!canPayAt(pid,n.id,stCost(pid,type)))return G.conn[pid].has(n.id)?L('Not enough resources','Не хватает ресурсов'):L('Not enough resources in this cut-off cluster','Не хватает ресурсов в этом отрезанном скоплении');
@@ -1249,7 +1303,10 @@ function diploTurn(){
 }
 
 /* ---------- achievements ----------
-   Earned in online matches only (Early bird: on signing in). Saved to the account as users/{uid}.ach = {id: true, end: best tech count}.
+   Earned in online matches only. Two are badges on the profile picture instead of tiles: Early bird (on signing in) and
+   Podium (when the leaderboard shows you in the top 3).
+   Saved to the account as users/{uid}.ach = {id: true, end: best tech count}. Ids never change meaning (9 is Early bird),
+   so the grid numbers its tiles by position instead.
    Detection runs inside resolve() on every screen, but each screen only ever unlocks its own player's (ME), and it never
    changes the match, so online games stay in sync. */
 const ACH=[
@@ -1261,11 +1318,20 @@ const ACH=[
   {id:6,n:'Still standing',r:'Ещё стою',d:'Win a Conquest match after being the underdog.',rd:'Выиграйте «Завоевание», побывав отстающим.'},
   {id:7,n:'Mastermind',r:'Стратег',d:'A catapult fired at an empty tile hits an enemy that moved there.',rd:'Катапульта, стрелявшая по пустой клетке, попадает во врага, который туда прилетел.'},
   {id:8,n:'End game',r:'Конец игры',d:'Research every tech in one game.',rd:'Изучите все технологии за одну игру.'},
-  {id:9,n:'Early bird',r:'Ранняя пташка',d:'Play Colonio in its early days.',rd:'Сыграйте в Колонио в первые дни.'},
+  {id:10,n:'Time wasted',r:'Время потрачено',d:'Finish a match in a draw (a stalemate).',rd:'Закончите матч вничью (пат).'},
+  {id:9,n:'Early bird',r:'Ранняя пташка',d:'Play Colonio in its early days.',rd:'Сыграйте в Колонио в первые дни.',badge:'early',note:['A badge on your profile picture for everyone who signed in while Colonio was young.','Значок на фото профиля для всех, кто вошёл в игру, пока Колонио был совсем юным.']},
+  {id:11,n:'Podium',r:'Пьедестал',d:'Reach the top 3 of the leaderboard.',rd:'Попадите в тройку лучших в таблице лидеров.',badge:'podium',note:['A badge on your profile picture. Checked whenever the leaderboard loads and after each rated game; once earned, it stays.','Значок на фото профиля. Проверяется при загрузке таблицы лидеров и после каждой рейтинговой игры; полученный значок остаётся.']},
 ];
+const ACH_GRID=ACH.filter(a=>!a.badge);
+// the Early bird badge: a small bird flying over a rising sun
+const EARLY_SVG='<svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="ebg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3f7a"/><stop offset="1" stop-color="#f08a4b"/></linearGradient><clipPath id="ebc"><circle cx="16" cy="16" r="15"/></clipPath></defs><g clip-path="url(#ebc)"><rect width="32" height="32" fill="url(#ebg)"/><circle cx="16" cy="23" r="7" fill="#ffd36b"/><rect x="0" y="23" width="32" height="9" fill="#1b2340"/><path d="M3 23.2h26" stroke="#ffd36b" stroke-width="1.2" opacity=".7"/></g><path d="M8 11.5q3-2.6 5.5 0.4q2.5-3 5.5-0.4" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// the Podium badge: a gold three-step podium with a star over the top step
+const PODIUM_SVG='<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#1d2747"/><circle cx="16" cy="16" r="14" fill="none" stroke="#ffd36b" stroke-width="1.5"/><rect x="12" y="15" width="8" height="10" rx="1" fill="#ffd36b"/><rect x="5.5" y="18.5" width="6.5" height="6.5" rx="1" fill="#c9d3e6"/><rect x="20" y="20.5" width="6.5" height="4.5" rx="1" fill="#d9935a"/><path d="M16 6.2l1.5 3 3.3.5-2.4 2.3.6 3.3-3-1.6-3 1.6.6-3.3-2.4-2.3 3.3-.5z" fill="#ffd36b"/></svg>';
+const BADGE_SVG={early:EARLY_SVG,podium:PODIUM_SVG};
 let ACH_SESSION=[];
 const achHas=id=>!!(profile.ach&&profile.ach[id]);
 const achProgress=id=>id===8?[Math.min(TECHS.length,(profile.ach&&profile.ach.end)||0),TECHS.length]:[achHas(id)?1:0,1];
+const achNum=id=>ACH_GRID.findIndex(a=>a.id===id)+1;
 function achUnlock(id,always){
   if(REPLAY||achHas(id)||(!always&&!(G&&G.online&&!G.tut)))return;
   profile.ach=profile.ach||{};profile.ach[id]=true;saveProfile();
@@ -1273,6 +1339,8 @@ function achUnlock(id,always){
   const a=ACH.find(x=>x.id===id);toast(L(`Achievement unlocked: ${a.n}`,`Достижение: ${a.r}`));
   if(Acc.state==='in')Acc.saveAch();
 }
+// Podium: are you in the top 3 of the leaderboard?
+function achPodium(top){if(Acc.state==='in'&&Acc.user&&top&&top.slice(0,3).some(r=>r.uid===Acc.user.uid))achUnlock(11,true);}
 // End game also remembers your best tech count for its progress bar
 function achTechs(){
   if(!G||!G.online||G.tut)return;const k=P(ME).techs.size;profile.ach=profile.ach||{};
@@ -1280,17 +1348,31 @@ function achTechs(){
   if(k>=TECHS.length)achUnlock(8);
 }
 function sfxAch(){[523,659,784,1047].forEach((f,i)=>tone('triangle',f,f,.28,.07,i*.09));}
+const achIcon=(a,cls)=>a.badge?`<span class="achic badge ${cls}">${BADGE_SVG[a.badge]}</span>`:`<span class="achic ${cls}">${achNum(a.id)}</span>`;
 function achHtml(){
-  const done=ACH.filter(a=>achHas(a.id)).length;
-  return `<div class="sec"><h3>${L('Achievements','Достижения')} · ${done}/${ACH.length}</h3><div class="achgrid">${ACH.map(a=>{const [v,t]=achProgress(a.id),ok=v>=t;
-    return `<div class="achtile ${ok?'done':''}" title="${esc(L(a.d,a.rd))}"><div class="achic ${ok?'done':v>0?'':'lock'}">${a.id}</div><b>${L(a.n,a.r)}</b><div class="achbar"><i style="width:${100*v/t}%"></i></div></div>`;}).join('')}</div></div>`;
+  const done=ACH_GRID.filter(a=>achHas(a.id)).length;
+  return `<div class="sec"><h3>${L('Achievements','Достижения')} · ${done}/${ACH_GRID.length}</h3><div class="achgrid">${ACH_GRID.map(a=>{const [v,t]=achProgress(a.id),ok=v>=t;
+    return `<button type="button" class="achtile ${ok?'done':''}" data-a="m-ach" data-id="${a.id}">${achIcon(a,ok?'done':v>0?'':'lock')}<b>${L(a.n,a.r)}</b><span class="achbar"><i style="width:${100*v/t}%"></i></span></button>`;}).join('')}</div>
+    <div class="achinfo" id="achInfo" hidden></div></div>`;
+}
+// the mini tab under the grid: what an achievement asks for and how far you are (tap the same tile again to close it)
+function achInfo(id){
+  const box=$('#achInfo');if(!box)return;
+  const sel=v=>document.querySelectorAll('.achtile,.av-badge').forEach(x=>x.classList.toggle('sel',x.dataset.id===v));
+  if(!box.hidden&&box.dataset.id===String(id)){box.hidden=true;box.dataset.id='';sel('');return;}
+  const a=ACH.find(x=>x.id===+id);if(!a)return;const [v,t]=achProgress(a.id),ok=v>=t;
+  const st=ok?L('Earned','Получено'):t>1?L(`${v} of ${t}`,`${v} из ${t}`):L('Not earned yet','Ещё не получено');
+  box.innerHTML=`<button class="x" type="button" data-a="m-ach" data-id="${a.id}" aria-label="${L('Close','Закрыть')}">✕</button>${achIcon(a,ok?'done':'lock')}<div class="achtxt"><b>${L(a.n,a.r)}</b> <span class="achst ${ok?'ok':''}">${st}</span>
+    <p>${esc(L(a.d,a.rd))}</p><p class="sub">${esc(a.note?L(...a.note):L('Counts in online matches only (not against the AI or in lessons).','Засчитывается только в сетевых матчах (не против ИИ и не в уроках).'))}</p></div>`;
+  box.dataset.id=String(a.id);box.hidden=false;sel(String(a.id));
+  box.scrollIntoView({block:'nearest',behavior:'smooth'});
 }
 // back in the main menu after a game: what you unlocked in it
 function achPopup(){
   if(!ACH_SESSION.length)return false;
   const list=ACH_SESSION.map(id=>ACH.find(a=>a.id===id));ACH_SESSION=[];
   ov.hidden=false;ov.className='';ov.dataset.view='achpop';
-  ov.innerHTML=`<div class="card"><h1>${L('New achievements','Новые достижения')}</h1><div class="achgrid">${list.map(a=>`<div class="achtile done"><div class="achic done">${a.id}</div><b>${L(a.n,a.r)}</b><span class="sub">${esc(L(a.d,a.rd))}</span></div>`).join('')}</div><div class="opts"><button class="btn primary" type="button" data-a="m-main">${L('Nice','Отлично')}</button></div></div>`;
+  ov.innerHTML=`<div class="card"><h1>${L('New achievements','Новые достижения')}</h1><div class="achgrid">${list.map(a=>`<div class="achtile done">${achIcon(a,'done')}<b>${L(a.n,a.r)}</b><span class="sub">${esc(L(a.d,a.rd))}</span></div>`).join('')}</div><div class="opts"><button class="btn primary" type="button" data-a="m-main">${L('Nice','Отлично')}</button></div></div>`;
   return true;
 }
 
@@ -2302,7 +2384,8 @@ function applyCmd(pid,c){
     case 'barrier':{const st=S(c.s);if(!st||(st.s.type!=='barrier'&&st.s.type!=='antiheal'))return false;st.s.off=!c.on;return true;}
     case 'settle':{
       const f=F(c.f);if(!f||f.cls!=='charger')return false;
-      if(c.v){if(f.settled)return false;if(leviHere(pid,f.node))return deny(L("A charger can't settle on your leviathan's tile.",'Зарядчик не может сесть на клетке вашего левиафана.'));f.settled=true;f.settledAt=G.turn;f.path=[];f.mergeInto=null;f.dock=f.dock||[];return true;}
+      if(c.v){if(f.settled)return false;if(leviHere(pid,f.node))return deny(L("A charger can't settle on your leviathan's tile.",'Зарядчик не может сесть на клетке вашего левиафана.'));
+        if(G.nodes[f.node].owner===pid&&G.nodes[f.node].stations.some(s=>s.type==='levi'))return deny(L("A charger can't settle where your leviathan is being built.",'Зарядчик не может сесть там, где строится ваш левиафан.'));f.slot=takeSlot(G.nodes[f.node],'extra');f.settled=true;f.settledAt=G.turn;f.path=[];f.mergeInto=null;f.dock=f.dock||[];return true;}
       if(!f.settled)return false;
       if(G.turn<=f.settledAt)return deny(L('A charger that has just settled stays for at least a turn.','Только что севший зарядчик должен простоять хотя бы ход.'));
       if(G.fleets.some(g=>g.cls==='leviathan'&&g.owner===pid&&g.node===f.node))return deny(L("The charger can't stand up while your leviathan is on its tile.",'Зарядчик не может встать, пока на его клетке ваш левиафан.'));
@@ -2828,7 +2911,7 @@ function draw(now){
       if(moveChosen(w))chosenPulse(x+ox*sz,y+oy*sz,9*sz);
       drawWorker(ctx,w,x+ox*sz,y+oy*sz,sz*.42,w.owner===ME&&workerBusy(w),false);
     });
-    G.fleets.filter(f=>f.node===id&&f.cls==='charger'&&f.settled&&!moving(f)&&unitVisible(f,V)).forEach(f=>{const a=-Math.PI*.78+4*.62,sx=x+Math.cos(a)*STR*z,sy=y+Math.sin(a)*STR*z;drawSettledCharger(f,sx,sy,sz);G.hits.push({x:sx,y:sy,r:13*sz,kind:'fleet',u:f,bx:sx,by:sy});});
+    G.fleets.filter(f=>f.node===id&&f.cls==='charger'&&f.settled&&!moving(f)&&unitVisible(f,V)).forEach(f=>{const [cx,cy]=slotXY(f.slot??4),sx=x+cx*z,sy=y+cy*z;drawSettledCharger(f,sx,sy,sz);G.hits.push({x:sx,y:sy,r:13*sz,kind:'fleet',u:f,bx:sx,by:sy});});
     G.fleets.filter(f=>f.node===id&&!(f.cls==='charger'&&f.settled)&&!moving(f)&&!(boomOf(f)&&!gh)&&unitVisible(f,V)).forEach(f=>{const [ox,oy]=unitSlot(f,V);f.lastSlot=[ox,oy];const fx=x+ox*sz+f.dx*z,fy=y+oy*sz+f.dy*z;drawFleet(f,fx,fy,sz,selU===f,f.owner===ME&&fleetBusy(f));G.hits.push({x:fx,y:fy,r:fleetR(f)*1.5*sz,kind:'fleet',u:f,bx:fx-f.dx*z,by:fy-f.dy*z});});
     G.fleets=RF;G.workers=RW;
     // the battle ring pulses twice, once the tile's own animation is over
@@ -4656,7 +4739,7 @@ function showMenu(view){
       </div></div>`;
   }else if(view==='profile'){
     ov.innerHTML=`<div class="card"><button class="x" type="button" data-a="m-main" aria-label="${L('Close','Закрыть')}">✕</button><h1>${L('Profile','Профиль')}</h1>
-      <button type="button" class="av avbig" data-a="m-pic" aria-label="${L('Choose a profile picture','Выбрать фото профиля')}" ${profile.pic?`style="background-image:url('${profile.pic}')"`:''}>${profile.pic?'':AV_EMPTY}</button>
+      <div class="avwrap"><button type="button" class="av avbig" data-a="m-pic" aria-label="${L('Choose a profile picture','Выбрать фото профиля')}" ${profile.pic?`style="background-image:url('${profile.pic}')"`:''}>${profile.pic?'':AV_EMPTY}</button>${ACH.filter(a=>a.badge&&achHas(a.id)).map(a=>`<button type="button" class="av-badge ${a.badge}" data-a="m-ach" data-id="${a.id}" title="${esc(L(a.n,a.r))}" aria-label="${esc(L(a.n,a.r))}">${BADGE_SVG[a.badge]}</button>`).join('')}</div>
       <p class="sub" style="margin:0;text-align:center">${L('Tap the picture to choose an image.','Нажмите на фото, чтобы выбрать изображение.')}${profile.pic?` <button type="button" class="btn small quiet" data-a="m-picdel">${L('Remove','Убрать')}</button>`:''}</p>
       <input type="file" id="picIn" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
       <div class="field"><label class="lab" for="nameIn">${L('Username','Имя игрока')}</label><div class="opts" style="flex-wrap:nowrap"><input class="txt" id="nameIn" style="min-width:0;flex:1" maxlength="16" value="${esc(profile.name)}" autocomplete="off" spellcheck="false">${Acc.state==='in'?`<button class="btn small" type="button" data-a="acc-name" style="flex:none;white-space:nowrap">${L('Save','Сохранить')}</button>`:''}</div>${nameMsg?`<p class="sub ${nameMsg.ok?'good':'bad'}" style="margin:0">${esc(nameMsg.t)}</p>`:''}</div>
@@ -4767,6 +4850,7 @@ const WIKI_RULES=[
  ['Stompers','Топтуны','Stompers deal no damage in battle. Every time they move, each stomper deals 0.5 to every enemy on the planet tiles next to where it lands; each upgraded one also deals 1 to the tile it steps onto.','Топтуны не наносят урона в бою. Каждый раз, когда они двигаются, каждый топтун наносит 0,5 урона всем врагам на соседних клетках планеты; каждый улучшенный также наносит 1 урона клетке, на которую наступил.'],
  ['Spies and X-ray turrets','Шпионы и рентген-турели','Spies are hidden from enemies. An X-ray turret sees spies on its tile and 1 hop around it, destroys them on its own tile and stops them flying past.','Шпионы невидимы для врагов. Рентген-турель видит шпионов на своей клетке и в 1 прыжке от неё, уничтожает их на своей клетке и не даёт пролететь мимо.'],
  ['Settled chargers','Севшие зарядчики','A settled charger becomes a building. Anyone can open it and see its docked drones and their health. Docked drones count toward the tile\'s drone limit, and they undock and fight when a battle reaches the tile. A leviathan can\'t share a tile with a settled charger.','Севший зарядчик становится постройкой. Любой может открыть его и увидеть пристыкованных дронов и их здоровье. Пристыкованные дроны учитываются в лимите дронов на клетке и вылетают в бой, если он начинается на клетке. Левиафан не может стоять на одной клетке с севшим зарядчиком.'],
+ ['Building spots','Места для построек','A tile has 4 building spots. A leviathan being built or a settled charger doesn\'t use one up: it takes the first free spot like any building, and when a 4th building is added it moves out to an extra 5th spot. Your leviathan (or one being built) never shares a tile with your own drones or your settled charger; a peace partner's drones are fine.','На клетке 4 места для построек. Строящийся левиафан или севший зарядчик места не занимает: он встаёт на первое свободное место, как обычная постройка, а когда добавляется 4-я постройка, переезжает на дополнительное 5-е место. Ваш левиафан (и строящийся тоже) не бывает на одной клетке с вашими дронами или вашим севшим зарядчиком; дроны союзника по миру не мешают.'],
  ['Mixed squadrons','Смешанные эскадрильи','Upgraded and regular drones of one type can share a squadron. It moves at its slowest drone\'s speed, each upgrade bonus counts per upgraded drone, and regular drones take damage before upgraded ones.','Улучшенные и обычные дроны одного типа могут быть в одной эскадрилье. Она движется со скоростью самого медленного дрона, бонус улучшения считается для каждого улучшенного дрона, а обычные дроны получают урон раньше улучшенных.'],
  ['Motion turrets','Турели перемещения','Every battle round a motion turret sends the first enemy drone in damage order back to the tile it came from. If that tile has enemies too, the drone stays and takes 1 damage instead. Leviathans are immune.','Каждый раунд боя турель перемещения отправляет первого вражеского дрона в порядке урона обратно на клетку, откуда он прилетел. Если там тоже враги, дрон остаётся и получает 1 урона. На левиафанов не действует.'],
  ['Anti-healing domes','Антилечебные купола','Enemy drones that end their move under a powered dome can\'t be healed by engineers for 5 turns; a crossed green plus marks them.','Вражеских дронов, закончивших ход под включённым куполом, инженеры не могут лечить 5 ходов; их отмечает перечёркнутый зелёный плюс.'],
@@ -4824,7 +4908,7 @@ document.addEventListener('input',e=>{
 });
 // the server applied this match's Elo: roll the digits from the old value to the new one
 let ELO_RES=null;
-function eloResult(m){ELO_RES=m;profile.elo=m.after;profile.games=m.games;saveProfile();if(ov.dataset.view==='end')showEnd();}
+function eloResult(m){ELO_RES=m;profile.elo=m.after;profile.games=m.games;saveProfile();if(Acc.state==='in')Acc.board().then(b=>achPodium(b.top)).catch(()=>{});if(ov.dataset.view==='end')showEnd();}
 function eloRoll(){
   const r=ELO_RES;if(!r)return Acc.state==='in'?`<p class="sub" style="text-align:center">${L('Updating Elo…','Обновляем Elo…')}</p>`:'';
   const up=r.after>=r.before,d=r.after-r.before,a=String(r.before).padStart(4,' '),b=String(r.after).padStart(4,' ');
@@ -4842,6 +4926,7 @@ function animateElo(){
 function endGame(result){
   if(G&&G.tut){if(result==='won'&&TUT){const w=animWait();if(w>0){const k=TUT.key;setTimeout(()=>{if(TUT&&TUT.key===k)tutFinish();},w);}else tutFinish();}return;}
   G.over=true;G.result=result;G.moveMode=null;
+  if(result==='draw')achUnlock(10);
   // after a defeat (or resigning) the whole map opens up and you can keep pressing Next turn to watch the AIs
   // the winner also gets the whole map, with no fog, to look around
   G.spectate=true;
@@ -4866,7 +4951,7 @@ function menuAct(a,d){
     case 'm-play':showMenu('play');break;
     case 'm-host':showMenu('host');break;
     case 'm-join':LOBBIES=null;netError='';showMenu('join');Net.send({t:'list'});break;
-    case 'm-board':BOARD=null;showMenu('board');if(Acc.state==='in'||Acc.state==='out')Acc.board().then(b=>{BOARD=b;if(ov.dataset.view==='board')showMenu('board');}).catch(e=>{console.warn(e);BOARD={err:L("Couldn't load the leaderboard.",'Не удалось загрузить таблицу.')};if(ov.dataset.view==='board')showMenu('board');});break;
+    case 'm-board':BOARD=null;showMenu('board');if(Acc.state==='in'||Acc.state==='out')Acc.board().then(b=>{BOARD=b;achPodium(b.top);if(ov.dataset.view==='board')showMenu('board');}).catch(e=>{console.warn(e);BOARD={err:L("Couldn't load the leaderboard.",'Не удалось загрузить таблицу.')};if(ov.dataset.view==='board')showMenu('board');});break;
     case 'acc-in':Acc.signIn();break;
     case 'tut-lang':settings.lang=d.v;saveSettings();beginTutorial('starter');break;
     case 'tut-go':beginTutorial(d.v);break;
@@ -4875,6 +4960,7 @@ function menuAct(a,d){
     case 'acc-out':Acc.signOut();break;
     case 'acc-name':{const v=($('#nameIn')||{}).value||'';Acc.rename(v.trim()).then(err=>{nameMsg=err?{t:err,ok:false}:{t:L('Saved.','Сохранено.'),ok:true};showMenu('profile');});break;}
     case 'm-profile':nameMsg='';showMenu('profile');break;
+    case 'm-ach':achInfo(d.id);break;
     case 'm-pic':{const f=$('#picIn');if(f)f.click();break;}
     case 'm-picdel':profile.pic='';saveProfile();if(Acc.state==='in')Acc.setPic('');showMenu('profile');break;
     case 'h-mode':hostOpts.mode=d.v;keepLobbyName();showMenu('host');break;

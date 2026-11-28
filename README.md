@@ -7,14 +7,14 @@ Build up from a single core: claim asteroids, mine iron, copper, silicon and cry
 - **Warfare:** be the last core standing.
 - **Conquest:** be the first to mine 100 starium.
 
-Current version: **0.2.3 (Draft 13)**. See [Draft 13.md](Draft%2013.md) for everything new, and [Draft 12.md](Draft%2012.md) for the version before. **Settings → Wiki** explains the damage order and the rules that are hard to find.
+Current version: **0.2.4 (Draft 14)**. See [Draft 14.md](Draft%2014.md) for everything new, and [Draft 13.md](Draft%2013.md) for the version before. **Settings → Wiki** explains the damage order and the rules that are hard to find.
 
 ## Play
 
 - **Online and with an account:** the game's own site, `https://colonio-server.onrender.com`, or its itch.io page.
 - Sign in with Google the first time. Your nickname, picture and Elo are kept in your account, so they stay through every update and on every device.
 - New players start with a short tutorial. **Settings → Tutorials** has it and small lessons on trade, every war drone, the spy, engineer and charger, and three stations.
-- Your **Profile** shows nine achievements, earned in online matches.
+- Your **Profile** shows nine achievements, earned in online matches (tap one to see what it asks for), and badges on your picture: Early bird for players from the early days, and Podium for reaching the top 3.
 - The free server sleeps when nobody is playing. The first visitor may wait about a minute for it to wake up.
 
 ## Modes
