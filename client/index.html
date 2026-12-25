@@ -492,7 +492,7 @@ const tN=t=>L(TECH[t].n,TECH[t].r),tD=t=>L(TECH[t].d,TECH[t].rd),tBr=t=>L(TECH[t
 const rN=r=>L(RINFO[r].n,RINFO[r].r);
 const plName=pl=>L(pl.name,pl.r);
 // the player's profile: username, picture and Elo (stored on this device)
-const GAME_VERSION='ver. 0.2.4';
+const GAME_VERSION='ver. 0.2.5';
 // games: online games played (Elo is shown after the first); uid: the signed-in account, if any
 const profile={name:'Player',pic:'',elo:1000,games:0,uid:null};
 try{Object.assign(profile,JSON.parse(localStorage.getItem('jopium-profile')||'{}'));}catch(e){}
@@ -1925,337 +1925,464 @@ function produce(p){
 }
 
 /* ---------- computer opponents ---------- */
-// rovers guard their planet: chase enemies on it, shell neighbours with ballistas, otherwise hold the centre
-function aiRover(f,pid){
-  const g=groundSet(f.node),n=G.nodes[f.node],KV=known(pid);
-  const foe=id=>KV.has(id)&&G.fleets.some(x=>x.node===id&&x.owner!==pid&&x.cls!=='spy')||G.workers.some(w=>w.node===id&&w.owner!==pid);
-  if(f.cls==='ballista'){const t=n.nbr.find(foe);const cr=Math.min(maxCharge(f),Math.floor(P(f.owner).res.xeno/2));if(t!=null&&!foe(f.node)&&cr>=1){f.bombard=t;f.charge=cr;return;}}
-  const d=distMap(f.node,g);let tgt=null,bd=Infinity;
-  for(const [id,dd] of d)if(foe(id)&&dd<bd){bd=dd;tgt=id;}
-  if(tgt==null){const pl=G.planets[n.planet];if(pl&&G.nodes[pl.center].owner===pid&&!G.nodes[pl.center].stations.some(x=>x.type==='levi'))tgt=pl.center;}
-  if(tgt!=null&&tgt!==f.node&&tileCount(pid,tgt,f.cls,f)+f.count<=tileCap(pid))f.path=findPath(f.node,tgt,g)||[];
-}
-const AI_TECH=['generator','barrack','turret','deepscan','trade','drills','planetmove','utility','fleet10','chain','xray','thrusters','estorage','borehole','upgradest','rovers','radio','barrier','rates','death','xtrade','motion','antiheal'];
-const aiNextTech=p=>AI_TECH.find(t=>techOpen(p,TECH[t])&&researchersOn(p.id,t)<techLeft(p,t))||null;
-// difficulty: Hard is the full AI; Normal and Easy hesitate, build less, research less and attack later
+/* How the AI thinks (Draft 15). Every turn, for each computer player, aiThink():
+   1. looks at the map through vis(), so it knows only what a person in its seat would see;
+   2. picks a tactic (a mix of drones) by test-fighting mixes against what it has seen of its enemies;
+   3. plans buildings, trades, workers and drones around what that tactic costs;
+   4. plans attacks: every target is test-fought first (aiSim), squadrons wait for each other and arrive together;
+   5. gives every worker a job: research, building, mining what is needed, claiming land with a purpose, scouting.
+   All orders go through applyCmd, the same checks a person's orders go through. Nothing here may use Math.random, the clock
+   or the screen: when a player leaves an online match every screen must work out the same orders. */
 const AI_DIFF={
-  hard:  {reserve:4,workers:12,skip:0,  idle:0,  research:2,attackAt:5, react:true, death:true, upgrade:true, catapult:true, queue:1,think:1,resAt:3},
-  normal:{reserve:10,workers:7, skip:.4, idle:.3, research:1,attackAt:10,react:true, death:false,upgrade:true, catapult:true, queue:.55,think:.8,resAt:5},
-  easy:  {reserve:15,workers:5, skip:.65,idle:.55,research:1,attackAt:16,react:false,death:false,upgrade:false,catapult:false,queue:.3,think:.55,resAt:10}
+  // workers/crew: most workers, and how many of them claim land; eco: workers it wants before most of the iron goes into drones; barracks: how many; edge: how much stronger it must look before
+  // it attacks (below 1 = careful); wait: first turn it may take or attack rivals' land (before that it only drives off visitors), coreAt: first turn it may attack a core; big: drones it wants together before attacking a core;
+  // slack: chance that a barrack or a free worker does nothing this turn; counter: how often it rethinks its tactic (0 = never)
+  hard:  {workers:12,eco:7,crew:3,barracks:4,edge:.88,wait:1, coreAt:1, big:0, slack:0,  counter:4, plans:4,turrets:4,research:1,stack:99,scout:3, levi:true, trade:true, death:true, upgrade:true,special:true, bore:5},
+  normal:{workers:8, eco:6,crew:2,barracks:1,edge:.92,wait:14,coreAt:28,big:8, slack:.4, counter:8, plans:2,turrets:3,research:1,stack:18,scout:6, levi:true, trade:true, death:false,upgrade:true,special:true, bore:3},
+  easy:  {workers:5, eco:4,crew:1,barracks:1,edge:1,  wait:45,coreAt:100,big:8,slack:.8, counter:0, plans:1,turrets:1,research:1,stack:4, scout:12,levi:false,trade:false,death:false,upgrade:false,special:false,bore:1}
 };
-function aiTurn(p){
-  const pid=p.id,conn=G.conn[pid],K=known(pid),DF=AI_DIFF[G.diff]||AI_DIFF.hard;
-  const ws=G.workers.filter(w=>w.owner===pid);
-  const core=G.nodes[p.core];
-  for(const w of ws)if(w.task==='research'&&(!w.tech||p.techs.has(w.tech))){w.tech=aiNextTech(p);if(!w.tech)w.task='idle';}
-  if(workerTotal(p)<DF.workers&&rnd()<DF.think){const c=workerCost(p);if(canPayAt(pid,p.core,c)&&(p.res.iron>=c.iron+DF.reserve||workerTotal(p)<4)){payAt(pid,p.core,c);p.workerQueue++;}}
-  if(has(pid,'trade')){
-    const base=has(pid,'xtrade')?RES:RES.filter(r=>r!=='xeno');
-    for(let i=0;i<4;i++){const hi=base.reduce((a,b)=>p.res[a]>=p.res[b]?a:b),lo=base.reduce((a,b)=>p.res[a]<=p.res[b]?a:b);const [give,get]=tradeRate(pid,hi,lo);if(hi===lo||p.res[hi]<30||p.res[hi]-p.res[lo]<15)break;p.res[hi]-=give;addRes(p,lo,get);}
-  }
-  const net=energyProd(pid)-energyUse(pid);
-  let unfinished=[];G.nodes.forEach(n=>{if(n.owner===pid)n.stations.forEach(s=>{if(s.state==='build')unfinished.push({n,s});});});
-  for(const {n,s:st} of unfinished){
-    const on=ws.some(w=>(w.task==='build'&&w.ref===st.uid)||(w.then&&w.then.task==='build'&&w.then.ref===st.uid));
-    st.stall=on?0:(st.stall||0)+1;
-    if(st.stall>=6){refundAt(pid,n.id,st.paid||ST[st.type].cost);p.gold+=st.gold||0;n.stations=n.stations.filter(x=>x!==st);ws.forEach(w=>{if(w.ref===st.uid){w.task='idle';w.ref=null;}});}
-  }
-  // stalled builds (no builder for 3+ turns) don't hold up new ones
-  unfinished=unfinished.filter(({n,s:st})=>n.stations.includes(st)&&(st.stall||0)<3);
-  if(!unfinished.length&&rnd()>=DF.skip){
-    const count=t=>G.nodes.reduce((a,n)=>a+(n.owner===pid?n.stations.filter(s=>s.type===t&&s.state!=='destroyed').length:0),0);
-    const full=resTotal(p)>=resCap(pid)-5;
-    // wishes in priority order; the first one that fits a free slot somewhere gets built
-    const wants=[];
-    if(G.turn>=2&&count('generator')<1)wants.push('generator');
-    if(G.turn>=4&&count('kazarm')<1)wants.push('kazarm');
-    if(full&&count('storage')<3)wants.push('storage');
-    // more generators while the army is draining the grid (up to 10)
-    if((net<6&&count('generator')<6)||(net<1&&count('generator')<10))wants.unshift('generator');
-    if(has(pid,'turret')&&count('turret')<1)wants.push('turret');
-    if(has(pid,'chain')&&count('chain')<1)wants.push('chain');
-    if(has(pid,'xray')&&count('xray')<1)wants.push('xray');
-    if(has(pid,'motion')&&G.turn>=20&&count('motion')<1)wants.push('motion');
-    if(has(pid,'antiheal')&&G.turn>=24&&count('antiheal')<1&&p.res.xeno>=2)wants.push('antiheal');
-    if(DF.upgrade&&G.turn>=14&&count('kazarm')>=1&&count('upgrade')<1&&p.res.silicon>=12)wants.push('upgrade');
-    if(G.turn>=16&&has(pid,'turret')&&count('turret')<2)wants.push('turret');
-    if(G.turn>=18&&count('barrier')<1&&p.res.xeno>=2)wants.push('barrier');
-    if(DF.death&&has(pid,'death')&&count('death')<1)wants.push('death');
-    if(G.mode!=='conquest'&&p.gold>=ST.levi.gold)wants.unshift('levi');
-    // conquest: a borehole on every owned planet centre, and rover stations to hold the planet
-    const myPlanet=G.nodes.filter(n=>n.owner===pid&&n.planet!=null);
-    if(myPlanet.some(n=>n.center&&!n.stations.some(s=>s.type==='borehole')))wants.unshift('borehole');
-    if(myPlanet.length&&G.turn>=8&&count('rbarracks')<1)wants.splice(myPlanet.some(n=>n.center&&n.stations.some(s=>s.type==='borehole'))?0:Math.min(2,wants.length),0,'rbarracks');
-    const sites=[core,...[...conn].map(id=>G.nodes[id]).filter(n=>n!==core)];
-    const kazSites=sites.filter(n=>n.stations.some(s=>s.type==='kazarm'));
-    // death turrets go on the frontier: an owned asteroid next to someone else's territory
-    const frontier=sites.filter(n=>n.nbr.some(x=>G.nodes[x].owner!=null&&G.nodes[x].owner!==pid));
-    const poolFor=want=>want==='borehole'||want==='levi'?myPlanet.filter(n=>n.center):want==='rbarracks'?myPlanet.sort((a,b)=>b.center-a.center):want==='turret'||want==='chain'||want==='xray'||want==='motion'||want==='antiheal'||want==='barrier'?[core,...kazSites,...sites]:want==='upgrade'?kazSites:want==='death'?[...frontier,core]:sites;
-    const standing=id=>ws.some(w=>w.node===id&&!w.path.length);
-    for(const want of wants){
-      const fit=poolFor(want).filter(n=>!canBuild(pid,n,want));
-      const site=fit.find(n=>standing(n.id));
-      if(!site&&fit[0]&&!p.aiGo){p.aiGo=fit[0].id;}
-      if(site){const pc=stCost(pid,want);payAt(pid,site.id,pc);if(ST[want].gold)p.gold-=ST[want].gold;const s=newStation(site,want,{paid:pc,gold:ST[want].gold||0});site.stations.push(s);unfinished.push({n:site,s});break;}
+// what a drone is worth when counting losses: its price, crystals double
+const AI_VAL=Object.fromEntries(CLS.map(c=>[c,c==='leviathan'?70:Object.entries(DR[c].cost).reduce((a,[r,v])=>a+v*(r==='xeno'?2:1),0)]));
+const AI_ORD=HIT_ORDER.filter(c=>DR[c]&&c!=='spy'),AI_TUR=['chain','turret','xray','motion','death'],AI_TPOS=AI_ORD.indexOf('boomerang');
+/* One side of a test battle: u = drones in damage order (hps: weakest first, regular before upgraded), t = turrets, core, bar = barriers */
+function aiSide(fleets,n,extra){
+  const by={};
+  for(const f of fleets){if(f.cls==='spy')continue;fixHp(f);const e=by[f.cls]=by[f.cls]||{c:f.cls,reg:[],upg:[],off:0,big:0,still:0};
+    for(let i=0;i<f.count;i++)(f.ups[i]?e.upg:e.reg).push(f.hps[i]);e.off+=f.cls==='leviathan'?0:emptyDrones(f);e.big=Math.max(e.big,f.count);}
+  for(const c in extra||{}){if(!extra[c])continue;const e=by[c]=by[c]||{c,reg:[],upg:[],off:0,big:0};for(let i=0;i<extra[c];i++)e.reg.push(DR[c].hp);e.big=Math.max(e.big,Math.min(10,extra[c]));}
+  const num=(a,b)=>a-b;
+  return {u:AI_ORD.filter(c=>by[c]).map(c=>{const e=by[c];return {c,hps:e.reg.sort(num).concat(e.upg.sort(num)),up:e.upg.length,off:e.off,big:e.big};}),
+    t:n?liveTurrets(n).map(t=>({y:t.type,hp:t.hp})).sort((a,b)=>AI_TUR.indexOf(a.y)-AI_TUR.indexOf(b.y)):[],
+    core:n&&n.type==='core'?n.coreHp:0,bar:n?live(n,'barrier').filter(s=>!s.off).length:0};
+}
+/* Test battle with the real rules of fight(), without touching the match. edge scales side A's damage (below 1 = play it safe).
+   Returns who is left, what each side lost (in price) and whether a core fell. */
+function aiSim(A,B,edge=1){
+  const mk=(s,o)=>({u:s.u.map(e=>({c:e.c,D:DR[e.c],h:e.hps,i:0,cur:e.hps[0]||0,end:e.hps.length,off:e.off,up:e.up,big:e.big})),t:s.t.map(t=>({y:t.y,hp:t.hp})),core:s.core,had:s.core>0,
+    bar:10*Math.max(0,s.bar-o.u.reduce((a,e)=>a+(e.c==='siege'?e.up:0),0)),pool:s.u.reduce((a,e)=>a+(e.c==='repair'?e.hps.length:0),0),lost:0});
+  const a=mk(A,B),b=mk(B,A),left=e=>e.end-e.i,alive=s=>s.core>0||s.u.some(e=>left(e)>0)||s.t.some(t=>t.hp>0);
+  const drop=(s,e)=>{s.lost+=AI_VAL[e.c];e.i++;e.cur=e.i<e.end?e.h[e.i]:0;};
+  const out=(s,o)=>{let g=0,x=0,ch=0;const mx=o.u.reduce((m,e)=>Math.max(m,Math.min(e.big,left(e))),0);
+    for(const e of s.u){const k=Math.max(0,Math.min(left(e),left(e)-e.off));if(!k)continue;g+=k*(e.c==='bomber'&&mx>0&&Math.min(e.big,left(e))>mx?3:e.D.dmg);if(e.c==='siege')x+=k*(e.D.sdmg-e.D.dmg);}
+    for(const t of s.t)if(t.hp>0){g+=ST[t.y].dmg||0;if(t.y==='chain')ch++;}
+    if(s.core>0)g+=2;return {g,x,ch};};
+  const hit=(s,o,first)=>{let {g,x,ch}=o;
+    if(first&&s.bar>0){const d=Math.min(s.bar,g);g-=d;x-=Math.min(s.bar-d,x);}
+    if(ch)for(const e of s.u){let d=ch;while(d>1e-9&&left(e)>0){const k=Math.min(d,e.cur);e.cur-=k;d-=k;if(e.cur<=1e-9)drop(s,e);}}
+    for(let q=0;q<=s.u.length;q++){
+      if(q===s.u.length||AI_ORD.indexOf(s.u[q].c)>=AI_TPOS)if(!s.tdone){s.tdone=true;for(const t of s.t){if(t.hp<=0)continue;const k=Math.min(t.hp,x);x-=k;const m=Math.min(t.hp-k,g);g-=m;t.hp-=k+m;if(t.hp<=1e-9)s.lost+=8;}}
+      if(q===s.u.length||g<=1e-9)continue;
+      const e=s.u[q];while(g>1e-9&&left(e)>0){const k=Math.min(g,e.cur);e.cur-=k;g-=k;if(e.cur<=1e-9)drop(s,e);}
     }
-  }
-  const cap=tileCap(pid);
-  let future=0;
-  for(const n of G.nodes)if(n.owner===pid)for(const s of live(n,'kazarm'))future+=[...s.queue,...CLS.flatMap(c=>s.hangar[c].map(()=>c))].reduce((a,c)=>a+DR[c].up,0);
-  const myArmed=G.fleets.filter(f=>f.owner===pid&&DR[f.cls].dmg>0).length;
-  const turretsSeen=G.nodes.some(n=>K.has(n.id)&&n.owner!=null&&n.owner!==pid&&liveTurrets(n).length);
-  // with too few workers, save iron for the next worker instead of spending it all on drones (unless under attack)
-  const saveForWorker=!G.fleets.some(f=>isFoe(pid,f.owner)&&f.cls!=='spy'&&(f.node===p.core||core.nbr.includes(f.node)))&&workerTotal(p)<Math.min(DF.workers,5)&&p.res.iron<workerCost(p).iron+4;
-  for(const n of G.nodes){if(n.owner!==pid)continue;for(const s of live(n,'kazarm')){
-    if(s.queue.length<2&&!saveForWorker&&rnd()<DF.queue){
-      const extra=[];if(p.res.xeno>=1&&rnd()<.3)extra.push('siege');
-      if(G.turn>=8&&!G.fleets.some(f=>f.owner===pid&&f.cls==='spy')&&!s.hangar.spy.length&&!s.queue.includes('spy')&&rnd()<.15)extra.unshift('spy');if(myArmed>=2&&rnd()<.15)extra.push('repair');if(DF.catapult&&turretsSeen&&rnd()<.2)extra.push('catapult');if(rnd()<.15)extra.push('boomerang');
-      const order=extra.filter(c=>canMake(pid,c)).concat(shuffle(['frigate','bomber','interceptor']).sort((a,b)=>s.hangar[b].length-s.hangar[a].length));
-      const c=order.find(c=>canPayAt(pid,n.id,DR[c].cost)&&net-future>=DR[c].up);
-      if(c){payAt(pid,n.id,DR[c].cost);s.queue.push(c);future+=DR[c].up;}
+    s.tdone=false;
+    if(s.core>0){const k=Math.min(s.core,x+g);s.core-=k;}
+    if(s.pool>0&&s.u.some(e=>e.c==='repair'&&left(e)>0))for(const e of s.u)if(left(e)>0&&s.pool>0){const k=Math.min(s.pool,e.D.hp-e.cur);if(k>0){e.cur+=k;s.pool-=k;}}};
+  // motion turrets send one drone home each round
+  const push=(s,o)=>{for(const t of s.t)if(t.y==='motion'&&t.hp>0){const e=o.u.find(e=>left(e)>0&&e.c!=='leviathan');if(e){e.i++;e.cur=e.i<e.end?e.h[e.i]:0;}}};
+  const wall=s=>s.core+s.t.reduce((m,t)=>m+Math.max(0,t.hp),0),wall0=wall(b);
+  let r=0;for(;r<40&&alive(a)&&alive(b);r++){if(r>=0){push(a,b);push(b,a);}if(!alive(a)||!alive(b))break;const x=out(a,b),y=out(b,a);x.g*=edge;x.x*=edge;if(x.g+x.x+x.ch+y.g+y.x+y.ch<=0)break;hit(b,x,r===0);hit(a,y,r===0);}
+  const n=s=>s.u.reduce((m,e)=>m+left(e),0);
+  return {win:alive(a)&&!alive(b),lose:alive(b)&&!alive(a),lossA:a.lost,lossB:b.lost,leftA:n(a),leftB:n(b),coreDead:b.had&&b.core<=1e-9,myCoreDead:a.had&&a.core<=1e-9,broken:wall0?1-wall(b)/wall0:1,rounds:r};
+}
+/* The tactics. mix: how many of each drone it wants (as shares). The choice is made by test battles
+   (aiTactic), so these lines only describe the armies; the counter-play comes out of the fighting rules themselves. */
+const AI_TACTICS={
+  swarm:    {mix:{bomber:6,interceptor:3,frigate:2}},              // numbers: beats small mixed groups
+  wall:     {mix:{frigate:5,bomber:4,interceptor:2,repair:2}},     // frigates soak, bombers shoot, engineers mend
+  siege:    {mix:{siege:6,frigate:3,bomber:2}},                    // its bonus damage goes past the defenders into turrets and the core
+  artillery:{mix:{catapult:4,frigate:3,bomber:4}},                 // shells turrets from next door without a scratch
+  raiders:  {mix:{interceptor:6,bomber:3,boomerang:1}}             // fast: workers, open land and thin defences
+};
+function aiTurn(p){const keep=REPLAY;REPLAY=true;try{aiThink(p);}finally{REPLAY=keep;}} // REPLAY: refused orders make no beeps or messages
+function aiThink(p){
+  const pid=p.id,D=AI_DIFF[G.diff]||AI_DIFF.normal,N=G.nodes,core=N[p.core],conn=G.conn[pid];
+  const cmd=c=>applyCmd(pid,c),foe=o=>isFoe(pid,o),sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
+  const M=p.aiM=p.aiM||{seen:{},skip:{},job:{},tac:null,tacAt:-99,tgt:null,like:Object.keys(AI_TACTICS)[Math.floor(rnd()*5)]};
+  if(p.loopQ)cmd({t:'loopq',v:false});if(p.autoSplit)cmd({t:'asplit',v:false}); // a seat taken over from a person
+  for(const k in M.skip)if(M.skip[k]<=G.turn)delete M.skip[k];
+  /* --- what it can see --- */
+  const V=vis(pid),planets=has(pid,'planetmove');
+  const seenF=G.fleets.filter(f=>foe(f.owner)&&f.cls!=='spy'&&V.has(f.node)),seenW=G.workers.filter(w=>foe(w.owner)&&V.has(w.node));
+  const by=(l)=>{const m=new Map();for(const x of l){if(!m.has(x.node))m.set(x.node,[]);m.get(x.node).push(x);}return m;};
+  const foeAt=by(seenF),foeWk=by(seenW),fAt=id=>foeAt.get(id)||[];
+  const guns=id=>foe(N[id].owner)&&armed(N[id]),hot=id=>foeAt.has(id)||guns(id);
+  const biting=id=>fAt(id).some(f=>DR[f.cls].dmg>0);
+  const space=new Set([...V].filter(id=>planets||N[id].planet==null));
+  const dHome=distMap(p.core,V),home=id=>dHome.get(id)??99;
+  const cores=G.players.filter(q=>q.alive&&foe(q.id)&&V.has(q.core)).sort((a,b)=>home(a.core)-home(b.core)||a.id-b.id);
+  const own=N.filter(n=>n.owner===pid),mine=()=>G.fleets.filter(f=>f.owner===pid),ws=()=>G.workers.filter(w=>w.owner===pid);
+  // remember the most drones seen of each rival; the memory fades a little every turn
+  const now={};for(const f of seenF){const m=now[f.owner]=now[f.owner]||{};m[f.cls]=(m[f.cls]||0)+f.count;}
+  for(const q of G.players){if(!q.alive||!foe(q.id)){delete M.seen[q.id];continue;}const o=M.seen[q.id]||{},m=now[q.id]||{},r={};for(const c of CLS){const v=Math.max(m[c]||0,(o[c]||0)*.95);if(v>=.5)r[c]=v;}M.seen[q.id]=r;}
+  const main=cores[0]?cores[0].id:(seenF[0]?seenF[0].owner:null);
+  const army=l=>sum(l,f=>f.count*AI_VAL[f.cls]);
+
+  /* --- the tactic: test-fight each mix against what was seen --- */
+  const income=r=>own.some(n=>n.res===r&&conn.has(n.id));
+  if(!M.tac||(D.counter&&G.turn-M.tacAt>=D.counter)||(!D.counter&&G.turn-M.tacAt>=30)){
+    const E={};if(main!=null)for(const c in M.seen[main]||{})E[c]=Math.round(M.seen[main][c]);
+    if(!Object.keys(E).length){E.bomber=2;E.frigate=2;E.interceptor=2;}
+    const tn=main!=null&&V.has(P(main).core)?N[P(main).core]:null,fort=aiSide([],tn,E);
+    if(!tn){fort.core=CORE_HP;fort.t=[{y:'turret',hp:5},{y:'turret',hp:5}];}
+    // its own army plus the next 70 resources of each mix, against the enemy's drones scaled to the same worth: the mix that comes out best is the counter
+    const army0={};for(const f of mine())if(!f.settled&&!DR[f.cls].ground&&f.cls!=='spy'&&f.cls!=='charger'&&f.cls!=='leviathan')army0[f.cls]=(army0[f.cls]||0)+f.count;
+    const val=o=>sum(Object.keys(o),c=>o[c]*AI_VAL[c]),scale=Math.max(1,(val(army0)+70)*.95/Math.max(1,val(E)));for(const c in E)E[c]=Math.max(1,Math.round(E[c]*scale));
+    const field2=aiSide([],null,E),half={};for(const c in E)half[c]=Math.round(E[c]/scale*.6);const seenV=val(E)/scale,wFort=Math.min(1.6,.4+.3*(fort.t.length+fort.bar)),wField=seenV>25?1:.35;const fort2={...aiSide([],null,half),t:fort.t,core:fort.core,bar:fort.bar},soft=seenW.filter(w=>!hot(w.node)).length;
+    const volley=(s,d)=>{s={...s,t:s.t.map(t=>({...t})),u:s.u.map(e=>({...e,hps:[...e.hps]}))};for(const t of s.t){const k=Math.min(t.hp,d);t.hp-=k;d-=k;}s.t=s.t.filter(t=>t.hp>0);if(!s.t.length)for(const e of s.u)while(d>0&&e.hps.length){const k=Math.min(d,e.hps[0]);e.hps[0]-=k;d-=k;if(e.hps[0]<=0)e.hps.shift();}return s;};
+    let best=null,bs=-1e9;
+    for(const k in AI_TACTICS){
+      const T=AI_TACTICS[k],x={...army0},y={};let left=70,go=true;
+      while(go){go=false;for(const c in T.mix){if(left<AI_VAL[c]||(y[c]||0)/T.mix[c]>Math.min(...Object.keys(T.mix).map(z=>(y[z]||0)/T.mix[z]))+.01)continue;y[c]=(y[c]||0)+1;x[c]=(x[c]||0)+1;left-=AI_VAL[c];go=true;}}
+      const A=aiSide([],null,x),cat=2*(x.catapult||0),z={...y};for(const c in army0)z[c]=(z[c]||0)+Math.floor(army0[c]*.3);const lean=aiSide([],null,z),shots=2*(z.catapult||0),
+        a=aiSim(A,volley(field2,cat)),b=aiSim(lean,volley(fort2,Math.max(0,shots-10*fort2.bar)*2)); // the fortress is tried with a lean force, where the right drones matter; catapults shell first: once in the open, twice at a fortress
+      const dive=aiSim(A,{...aiSide([],null,E),t:fort.t,core:fort.core,bar:fort.bar}); // the whole enemy army at home: can this mix still bring the core down?
+      let s=D.counter?(dive.coreDead?.7:0)+dive.broken*.4+wField*(Math.max(-1,Math.min(1,(a.lossB-a.lossA)/90))+(a.win?.3:0))+wFort*((b.coreDead?.7:0)+b.broken*.6-b.lossA/Math.max(1,val(z))*.8):rnd();
+      if(k==='raiders')s+=Math.min(.35,soft*.08);
+      if(T.mix.siege&&!income('xeno')&&!has(pid,'xtrade')&&p.res.xeno<3)s-=.45;
+      // a mix it cannot pay for is no use: how much of it do the stores and the next ten turns of mining (or trading) cover?
+      {const m=sum(Object.values(T.mix),v=>v);let fit=1;for(const r of RES){const c=8*sum(Object.keys(T.mix),c=>(DR[c].cost[r]||0)*T.mix[c])/m;if(c>0)fit=Math.min(fit,(p.res[r]+(income(r)?22:0)+(has(pid,'trade')&&r!=='xeno'?8:0))/c);}s-=.6*(1-fit);}
+      s+=rnd()*.12+(k===M.like?.12:0)+(k===M.tac?.22:0);
+      if(s>bs){bs=s;best=k;}
     }
-    // when the energy budget is what stops new orders, launch whatever is docked instead of waiting for a full group
-    s.wait=s.queue.length===0&&CLS.some(c=>s.hangar[c].length)?(s.wait||0)+1:0;const starved=net>=2&&(net-future<2||s.wait>=4);
-    for(const c of SPACE){const need=starved?1:c==='spy'?1:c==='repair'||c==='catapult'?2:3;if(s.hangar[c].length>=Math.min(need,capFor(pid,c))&&!leviHere(pid,n.id)){const k=Math.min(s.hangar[c].length,capFor(pid,c)-tileCount(pid,n.id,c));if(k>0)launchDrones(pid,c,n.id,s.hangar[c].splice(0,k));}}
+    M.tac=best;M.tacAt=G.turn;
   }
-  for(const s of live(n,'rbarracks')){
-    if(s.queue.length<2&&rnd()<DF.queue){
-      const c=shuffle(['tank','tank','stomper','ballista']).find(c=>canPayAt(pid,n.id,DR[c].cost)&&net-future>=DR[c].up);
-      if(c){payAt(pid,n.id,DR[c].cost);s.queue.push(c);future+=DR[c].up;}
-    }
-    for(const c of ROVERS)if(s.hangar[c].length>=Math.min(2,cap)&&!leviHere(pid,n.id)){const k=Math.min(s.hangar[c].length,cap-tileCount(pid,n.id,c));if(k>0)launchDrones(pid,c,n.id,s.hangar[c].splice(0,k));}
-  }}
-  // upgrade stations: dock a drone and upgrade it (ready next turn), and launch the ones that are done
-  for(const n of G.nodes){if(n.owner!==pid)continue;for(const st of live(n,'upgrade')){
-    for(const c of CLS){const ready=st.hangar[c].filter(d=>!d.upg);if(ready.length&&!leviHere(pid,n.id)){const k=Math.min(ready.length,capFor(pid,c)-tileCount(pid,n.id,c));if(k>0){const go=ready.slice(0,k);st.hangar[c]=st.hangar[c].filter(d=>!go.includes(d));launchDrones(pid,c,n.id,go);}}}
-    if(!DF.upgrade)continue;
-    const f=G.fleets.find(f=>f.owner===pid&&f.node===n.id&&!f.up&&!f.path.length&&dU(f.cls)&&dockKinds(st).includes(f.cls));
-    if(f&&p.res.iron>=30&&RES.every(r=>p.res[r]>=(DR[f.cls].cost[r]||0)+8)){payAt(pid,n.id,DR[f.cls].cost);const d=takeDrone(f);d.upg=true;st.hangar[f.cls].push(d);}
-  }}
-  // death turrets fire at a neighbour full of enemies, never at their own units (each shot needs 10 crystals and 5 energy)
-  for(const n of G.nodes){if(n.owner!==pid||p.res.xeno<10||p.energy<5)continue;for(const s of n.stations){
-    if(s.type!=='death'||s.state!=='done'||s.charge>0||s.aim!=null)continue;
-    let best=null,bs=3;
-    for(const id of n.nbr){const t=G.nodes[id];
-      if(t.owner===pid||G.fleets.some(f=>f.node===id&&f.owner===pid)||G.workers.some(w=>w.node===id&&w.owner===pid))continue;
-      const sc=G.fleets.filter(f=>f.node===id&&f.cls!=='spy').reduce((a,f)=>a+f.count,0)+G.workers.filter(w=>w.node===id).length+(t.owner!=null?2*t.stations.filter(x=>x.state!=='destroyed').length:0);
-      if(sc>bs){bs=sc;best=id;}}
-    if(best!=null)s.aim=best;
-  }}
-  const V=vis(pid);
-  // spies fly towards the nearest enemy core and watch it
-  for(const f of G.fleets.filter(f=>f.owner===pid&&f.cls==='spy'&&!f.path.length)){
-    const RS=routeSet(f,pid),d=distMap(f.node,RS);let tgt=null,bd=Infinity;
-    for(const q of G.players)if(q.alive&&q.id!==pid&&RS.has(q.core)){const c=d.get(q.core);if(c!=null&&c<bd){bd=c;tgt=q.core;}}
-    if(tgt==null){for(const [id,dd] of d)if(!p.explored.has(id)&&dd>0&&dd<bd){bd=dd+1;tgt=id;}}
-    if(tgt!=null&&bd>1){const path=findPath(f.node,tgt,RS);if(path)f.path=path.slice(0,-1);}
+  const T={mix:{...AI_TACTICS[M.tac].mix}},ec=main!=null&&V.has(P(main).core)?N[P(main).core]:null;
+  // specialists join any army when there is work for them: siege drones and catapults against guns and barriers, engineers in a big army
+  if(D.special&&D.counter){const g=ec?liveTurrets(ec).length+live(ec,'barrier').length:0,tot=sum(Object.values(T.mix),v=>v);
+    if(g>=3){if(income('xeno')||p.res.xeno>=3||has(pid,'xtrade'))T.mix.siege=Math.max(T.mix.siege||0,tot*.25);if(D.barracks>2&&mine().length>5)T.mix.catapult=Math.max(T.mix.catapult||0,tot*.12);}}
+
+  /* --- the economy plan --- */
+  const count=(t,done)=>sum(own,n=>n.stations.filter(s=>s.type===t&&(done?s.state==='done':s.state!=='destroyed')).length);
+  const building=[];for(const n of own)for(const s of n.stations)if(s.state==='build')building.push({n,s});
+  // drop building sites nobody has reached for 6 turns
+  for(const x of building){x.s.stall=ws().some(w=>w.ref===x.s.uid||(M.job[w.id]||{}).ref===x.s.uid)?0:(x.s.stall||0)+1;if(x.s.stall>6)cmd({t:'stcancel',s:x.s.uid});}
+  const kaz=count('kazarm'),gens=count('generator'),wN=workerTotal(p);
+  let net=energyProd(pid)-energyUse(pid)+5*building.filter(x=>x.s.type==='generator').length;
+  const mixN=sum(Object.values(T.mix),v=>v),perDrone={};for(const r of RES)perDrone[r]=sum(Object.keys(T.mix),c=>(DR[c].cost[r]||0)*T.mix[c])/mixN;
+  // how hard is home to take? test the strongest group it can see (all of them within 6 hops together) against the core
+  const near=seenF.filter(f=>home(f.node)<=6&&DR[f.cls].dmg>0),guardHome=mine().filter(f=>f.node===p.core);
+  const siegeNear=near.length?aiSim(aiSide(near),aiSide(guardHome,core)):null;
+  const wants=[],want=(t,sites)=>wants.push({t,sites});
+  const land=[...conn].map(id=>N[id]).filter(n=>n.owner===pid),free=n=>n.stations.filter(s=>!ST[s.type].noSlot).length<SLOTS;
+  const quiet=land.filter(n=>free(n)&&n!==core).sort((a,b)=>home(a.id)-home(b.id)||a.id-b.id),keepCore=core.stations.length<2||!has(pid,'turret');
+  const anySite=keepCore&&free(core)?[core,...quiet]:[...quiet,core],coreFirst=[core,...quiet];
+  const centres=own.filter(n=>n.center&&conn.has(n.id));
+  if(kaz<1)want('kazarm',[core,...quiet]);
+  if(G.mode!=='conquest'&&D.levi&&p.gold>=ST.levi.gold&&!building.some(x=>x.s.type==='levi'))want('levi',centres);
+  if(net<(kaz?2.5:1)&&gens<12)want('generator',anySite);
+  if(centres.length&&boreholes(pid)<D.bore&&!building.some(x=>x.s.type==='borehole'))want('borehole',centres.filter(n=>!n.stations.some(s=>s.type==='borehole')));
+  const tur=core.stations.filter(s=>isTurret(s.type)&&s.type!=='death').length;
+  if(has(pid,'turret')&&tur<D.turrets&&((siegeNear&&(siegeNear.win||siegeNear.myCoreDead||siegeNear.coreDead||siegeNear.lossB>10))||(tur<1&&G.turn>10)||(tur<2&&G.turn>22))){
+    // chain turrets against many small squadrons, plain ones otherwise
+    const groups=near.length,ch=has(pid,'chain')&&groups>=4&&!core.stations.some(s=>s.type==='chain');want(ch?'chain':'turret',[core]);}
+  if(resTotal(p)>=resCap(pid)-14&&count('storage')<4)want('storage',anySite);
+  const rich=resTotal(p);
+  // one more barrack when the ones it has have all been busy and there is still enough left over
+  M.busy=kaz&&rich>=26+4*kaz&&!own.some(n=>live(n,'kazarm').some(s=>!s.last||M.lazy&&M.lazy[s.uid]))?(M.busy||0)+1:0;
+  if(kaz>=1&&kaz<D.barracks&&wN>=5+kaz&&M.busy>=2&&!building.some(x=>x.s.type==='kazarm'))want('kazarm',quiet.concat(core));
+  if(D.special){
+    const E=main!=null?M.seen[main]||{}:{},eng=E.repair||0;
+    if(centres.length&&G.turn>15&&count('rbarracks')<1&&centres[0].stations.some(s=>s.type==='borehole'))want('rbarracks',own.filter(n=>n.planet===centres[0].planet&&conn.has(n.id)&&free(n)));
+    if(has(pid,'barrier')&&tur>=2&&count('barrier')<1&&p.res.xeno>=1)want('barrier',[core]);
+    if(has(pid,'antiheal')&&eng>=2&&count('antiheal')<1)want('antiheal',[core]);
+    if(has(pid,'motion')&&tur>=2&&(E.siege||0)>=3&&count('motion')<1)want('motion',[core]);
+    if(D.upgrade&&has(pid,'upgradest')&&count('upgrade')<1&&rich>55)want('upgrade',own.filter(n=>free(n)&&n.stations.some(s=>s.type==='kazarm')));
+    if(D.death&&has(pid,'death')&&count('death')<1&&rich>60)want('death',land.filter(n=>free(n)&&n.nbr.some(x=>V.has(x)&&foe(N[x].owner))).concat(core));
   }
-  const mine=G.fleets.filter(f=>f.owner===pid);
-  for(const f of mine)for(const g of mine){if(f===g||f.hp<=0||g.hp<=0||f.cls!==g.cls||f.up!==g.up||f.node!==g.node||f.path.length||g.path.length||f.cls==='charger'||f.cls==='leviathan')continue;if(f.count+g.count>capFor(pid,f.cls))continue;mergeFleets(f,g);g.hp=0;}
-  // drones with empty batteries blow up so the rest of their squadron can move again
-  // a squadron that is completely empty and off the network can never recharge: scrap it
-  G.fleets=G.fleets.filter(f=>!(f.owner===pid&&stuck(f)&&f.count===emptyDrones(f)&&!fleetOnGrid(f)));
-  for(const f of G.fleets.filter(f=>f.owner===pid&&stuck(f)&&f.count>emptyDrones(f))){fixHp(f);for(let i=f.count-1;i>=0;i--)if(f.en[i]<=0)pullDrone(f,i);}
-  const myF=G.fleets.filter(f=>f.owner===pid);
-  // a leviathan counts as ten drones when deciding whether to attack
-  const total=myF.filter(f=>DR[f.cls].dmg>0).reduce((a,f)=>a+(f.cls==='leviathan'?10:f.count),0);
-  const threat=DF.react&&G.fleets.find(f=>f.owner!==pid&&f.cls!=='spy'&&V.has(f.node)&&(f.node===p.core||core.nbr.includes(f.node)));
-  // fighting strength, roughly damage times health; for a tile, everything hostile to us that we can see there
-  const pw=(dmg,hp)=>dmg*hp;
-  const ownPower=id=>{let d=0,h=0;for(const f of G.fleets)if(f.owner===pid&&f.node===id&&f.cls!=='spy'){d+=DR[f.cls].dmg*poweredDrones(f);h+=f.hp;}return pw(d,h);};
-  const enemyPower=id=>{let d=0,h=0;const n=G.nodes[id];
-    for(const f of G.fleets)if(f.owner!==pid&&f.node===id&&f.cls!=='spy'&&V.has(id)){d+=DR[f.cls].dmg*poweredDrones(f);h+=f.hp;}
-    if(n.owner!=null&&n.owner!==pid){for(const t of liveTurrets(n)){d+=ST[t.type].dmg||(t.type==='chain'?2:0);h+=t.hp;}if(n.type==='core'&&n.coreHp>0){d+=2;h+=n.coreHp;}}
-    return pw(d,h);};
-  const homeOf=f=>{const RS=routeSet(f,pid);const d=distMap(f.node,RS);let best=null,bd=Infinity;for(const [id,dd] of d)if(G.conn[pid].has(id)&&dd<bd&&!leviBlocks(f,id)){bd=dd;best=id;}return best;};
-  // enough battery to get there (0.5 a turn off the network) with a point to spare
-  const canReach=(f,path)=>{if(f.cls==='leviathan'||!path)return !!path;const off=path.filter(id=>!G.conn[pid].has(id)).length;const turns=Math.ceil(off/Math.max(1,DR[f.cls].spd));return Math.min(...f.en)>=turns*.5+.5;};
-  const nearestEnemy=(f,needTurret)=>{const RS=routeSet(f,pid),d=distMap(f.node,RS);let best=null,bd=Infinity;for(const [id,dd] of d){const m=G.nodes[id];if(m.owner!=null&&m.owner!==pid&&(!needTurret||liveTurrets(m).length)&&dd<bd){best=id;bd=dd;}}return best;};
-  // the army: every war squadron that can fight in space. Pick one target it can beat together, and a staging tile next to it
-  const army=myF.filter(f=>!f.settled&&!stuck(f)&&f.cls!=='spy'&&f.cls!=='repair'&&f.cls!=='charger'&&f.cls!=='catapult'&&!DR[f.cls].ground&&DR[f.cls].dmg>0);
-  const armyPow=pw(army.reduce((a,f)=>a+DR[f.cls].dmg*poweredDrones(f),0),army.reduce((a,f)=>a+f.hp,0));
-  let goal=p.aiGoal!=null&&G.nodes[p.aiGoal]&&isFoe(pid,G.nodes[p.aiGoal].owner??G.nodes[p.aiGoal].coreOf)?p.aiGoal:null;
-  if(goal!=null&&enemyPower(goal)*1.25>armyPow)goal=null;
-  // a goal our squadrons have stood on for 8 turns without it being taken is dropped for 25 turns
-  p.aiSkip=p.aiSkip||{};
-  if(goal!=null&&army.some(f=>f.node===goal)){p.aiHeld=(p.aiHeld||0)+1;if(p.aiHeld>8){p.aiSkip[goal]=G.turn+25;goal=null;p.aiHeld=0;}}else p.aiHeld=0;
-  if(goal==null&&army.length&&!threat&&total>=DF.attackAt){
-    const d=distMap(p.core,K);let best=null,bs=-Infinity;
-    for(const [id,dd] of d){const m=G.nodes[id];if(!isFoe(pid,m.owner)||(p.aiSkip[id]||0)>G.turn)continue;const ep=enemyPower(id);if(ep*1.25>armyPow)continue;
-      // enemy cores first, then planet centres, then anything with turrets, then plain land; closer is better
-      const v=(m.type==='core'?40:m.center?25:liveTurrets(m).length?12:6)-dd*2;if(v>bs){bs=v;best=id;}}
-    goal=best;
+  // what the next things on the list cost: this much is put aside before drones and trades may spend it
+  const next=wants.find(w=>w.sites.length&&(!ST[w.t].tech||has(pid,ST[w.t].tech)));
+  const aside=Object.fromEntries(RES.map(r=>[r,0]));if(next)for(const [r,v] of Object.entries(stCost(pid,next.t)))aside[r]+=v;
+  const hiring=wN<D.workers&&!(siegeNear&&siegeNear.win),wc=workerCost(p),armyN=sum(mine().filter(f=>DR[f.cls].dmg>0),f=>f.count);
+  const saveW=hiring&&(wN<D.eco||resTotal(p)>45)&&(wN<6||armyN>=.7*(wN-5));if(saveW)for(const r in wc)aside[r]+=wc[r]; // workers pay for themselves: hire before piling up drones
+  // resources it will need over the next 8 turns: barracks working on the tactic, the next building, the next worker
+  const need={};for(const r of RES)need[r]=aside[r]+Math.max(1,kaz)*8*perDrone[r]*.8+(hiring?wc[r]||0:0);
+  if(centres.some(n=>!n.stations.some(s=>s.type==='borehole'))&&boreholes(pid)<D.bore)need.xeno+=boreholes(pid)+1; // a borehole takes crystals
+  if(D.levi===false)need.xeno=Math.min(need.xeno,6);
+  if(has(pid,'trade')&&D.trade)for(let i=0;i<5;i++){
+    const ok=RES.filter(r=>r!=='xeno'||has(pid,'xtrade')),gap=r=>need[r]-p.res[r];
+    const get=ok.reduce((a,b)=>gap(b)>gap(a)?b:a),give=ok.reduce((a,b)=>p.res[b]-need[b]*.7>p.res[a]-need[a]*.7?b:a);
+    if(get===give||p.res[give]<tradeRate(pid,give,get)[0]+aside[give]+5||p.res[get]>=(get==='xeno'?4:14)||p.res[give]-p.res[get]<9)break;if(!cmd({t:'trade',give,get}))break;}
+
+  /* --- buildings --- */
+  const idleAt=id=>ws().some(w=>w.node===id&&!w.path.length&&w.task!=='research'&&w.task!=='build'&&w.task!=='claim');
+  let sites=building.length,trip=null;
+  for(const w of wants){
+    if(sites>=(D.workers>=9?3:1)||rnd()<D.slack*.6)break;
+    const l=w.sites.filter(n=>!canBuild(pid,n,w.t)&&!biting(n.id));if(!l.length){if(w===next)break;continue;} // can't pay for the next thing yet: save up
+    const s=l.find(n=>idleAt(n.id));if(s){if(cmd({t:'build',n:s.id,type:w.t})){sites++;const st=s.stations.at(-1);building.push({n:s,s:st});if(w===next)for(const r of RES)aside[r]=0;}}
+    else if(!trip)trip=l[0].id;
   }
-  p.aiGoal=goal;
-  // gather on the last tile of our own network on the way, so batteries stay charged while the army assembles
-  const goalPath=goal!=null?findPath(p.core,goal,K):null;
-  let stage=p.core;if(goalPath)for(const id of goalPath.slice(0,-1))if(G.conn[pid].has(id))stage=id;
-  const atStage=army.filter(f=>f.node===stage);
-  const stagePow=pw(atStage.reduce((a,f)=>a+DR[f.cls].dmg*poweredDrones(f),0),atStage.reduce((a,f)=>a+f.hp,0));
-  const strike=goal!=null&&stagePow>=enemyPower(goal)*1.25;
-  for(const f of myF){
-    if(f.path.length||f.cls==='spy'||f.settled||stuck(f))continue;
-    const n=G.nodes[f.node],RS=routeSet(f,pid);
-    if(DR[f.cls].ground){aiRover(f,pid);continue;}
-    // just pulled back from a stronger enemy: hold for a few turns instead of walking straight back in (no back-and-forth)
-    if(f.cool&&G.turn<f.cool&&!threat)continue;
-    // low batteries off the network: head home to recharge
-    if(f.cls!=='leviathan'&&!fleetOnGrid(f)&&Math.min(...f.en)<=2){const h=homeOf(f);if(h!=null){f.path=findPath(f.node,h,RS)||[];f.bombard=null;}continue;}
-    // a stronger enemy next door: fall back towards the core
-    const danger=n.nbr.filter(id=>enemyPower(id)>ownPower(f.node)*1.2);
-    if(danger.length&&f.node!==p.core&&f.cls!=='leviathan'&&!(strike&&f.node===stage)){f.path=findPath(f.node,p.core,RS)||[];f.bombard=null;f.cool=G.turn+3;continue;}
-    if(f.cls==='repair'){const lead=myF.filter(g=>g.cls!=='repair'&&g.cls!=='charger').sort((a,b)=>b.count-a.count)[0];if(lead&&lead.node!==f.node)f.path=findPath(f.node,lead.node,RS)||[];continue;}
-    if(f.cls==='charger')continue;
-    if(threat&&f.node!==p.core){f.path=findPath(f.node,p.core,RS)||[];f.bombard=null;continue;}
-    if(f.cls==='catapult'){
-      const t=nearestEnemy(f,true);if(t==null)continue;
-      if(n.nbr.includes(t)){if(f.cls==='ballista'){const cr=Math.min(maxCharge(f),Math.floor(p.res.xeno/2));if(cr<1)continue;f.charge=cr;}f.bombard=t;continue;}
-      const path=findPath(f.node,t,RS);if(path&&path.length>1&&canReach(f,path))f.path=path.slice(0,-1);
-      continue;
-    }
-    // on an enemy tile: wait there while one of our workers is on its way to claim it (at most 5 turns), otherwise move on
-    if(isFoe(pid,n.owner)&&ws.some(w=>(w.path.at(-1)??w.node)===n.id)&&(f.hold=(f.hold||0)+1)<=5)continue;
-    f.hold=0;
-    if(threat)continue;
-    // part of the army: gather at the staging tile, then strike together
-    if(goal!=null&&army.includes(f)){
-      // already on the goal: stay there (a worker comes to claim it) instead of walking back to the staging tile
-      if(f.node===goal)continue;
-      // leviathans can't share a tile, so they never gather: each one strikes alone when it is strong enough
-      if(f.cls==='leviathan'){const own=pw(DR.leviathan.dmg,f.hp);if(own>=enemyPower(goal)*1.1){const path=findPath(f.node,goal,RS);if(path){f.path=path;continue;}}
-        const near=G.nodes[goal].nbr.filter(id=>!leviBlocks(f,id)&&RS.has(id)).sort((a,b)=>hexDist(G.nodes[a],G.nodes[f.node])-hexDist(G.nodes[b],G.nodes[f.node]))[0];
-        if(near!=null&&near!==f.node){const path=findPath(f.node,near,RS);if(path){f.path=path;continue;}}
-        continue;}
-      const to=strike&&f.node===stage?goal:stage;
-      if(f.node!==to){const path=findPath(f.node,to,RS);if(path&&canReach(f,path)&&(to===goal||tileCount(pid,to,f.cls,f)+f.count<=capFor(pid,f.cls))){f.path=path;continue;}}
-      else continue;
-    }
-    if(total<DF.attackAt)continue;
-    // attack the nearest enemy tile we expect to beat; otherwise explore
-    const d=distMap(f.node,RS);let t=null,bd=Infinity;
-    for(const [id,dd] of d){const m=G.nodes[id];if(dd===0||dd>=bd)continue;
-      const hostile=(m.owner!=null&&m.owner!==pid)||G.fleets.some(g=>g.owner!==pid&&g.node===id&&g.cls!=='spy'&&V.has(id));
-      if(!hostile)continue;
-      if(enemyPower(id)*1.4>=pw(myF.filter(g=>g.node===f.node&&g.cls!=='spy').reduce((a,g)=>a+DR[g.cls].dmg*poweredDrones(g),0),myF.filter(g=>g.node===f.node).reduce((a,g)=>a+g.hp,0)))continue;
-      bd=dd;t=id;}
-    if(t==null){for(const [id,dd] of d)if(!p.explored.has(id)&&dd>0&&dd<bd&&tileCount(pid,id,f.cls,f)+f.count<=capFor(pid,f.cls)){bd=dd;t=id;}}
-    if(t!=null){const path=findPath(f.node,t,RS);if(canReach(f,path))f.path=path;}
+  if(hiring&&RES.every(r=>p.res[r]>=(wc[r]||0)+(saveW||wN<6?0:aside[r]))&&rnd()>=D.slack)cmd({t:'hire'});
+
+  /* --- drones --- */
+  const stock={};for(const f of mine())stock[f.cls]=(stock[f.cls]||0)+f.count;
+  for(const n of own)for(const s of n.stations)if(s.type==='kazarm'||s.type==='rbarracks'||s.type==='upgrade'){for(const c of s.queue)stock[c]=(stock[c]||0)+1;for(const c of CLS)stock[c]=(stock[c]||0)+s.hangar[c].length;}
+  const drones=sum(CLS.filter(c=>DR[c].dmg>0),c=>stock[c]||0),pressed=!!(siegeNear&&(siegeNear.win||siegeNear.coreDead));
+  const upkeep=sum(own,n=>sum(n.stations,s=>s.queue.length))*.5;
+  M.lazy={};
+  for(const n of own)for(const s of live(n,'kazarm')){M.lazy[s.uid]=1;
+    if(s.queue.length>=1||rnd()<D.slack||drones>=D.stack+(G.turn>60?10:0)||net-upkeep<-1&&p.energy<12)continue;
+    const mix={...T.mix};if(D.special&&has(pid,'utility')&&armyN>=9&&!mix.repair)mix.repair=1.2;if(D.scout&&has(pid,'utility')&&G.turn>12&&!stock.spy&&!cores.length)mix.spy=9;
+    const l=Object.keys(mix).filter(c=>canMake(pid,c)).sort((a,b)=>((stock[a]||0)+1)/mix[a]-((stock[b]||0)+1)/mix[b]);
+    for(let i=0;i<l.length;i++){const c=l[i],cost=DR[c].cost;
+      if(!RES.every(r=>p.res[r]>=(cost[r]||0)+(pressed||!cost[r]?0:aside[r])))continue;
+      if(i>0&&!pressed&&rich<45&&((stock[c]||0)+1)/mix[c]>2*((stock[l[0]]||0)+1)/mix[l[0]]+.5)break; // never pile up one cheap kind
+      // the drone it wants most is a turn or two away: wait for it instead of filling up with something else
+      if(i>0&&!pressed&&rich<45&&!stock.wait&&Object.entries(DR[l[0]].cost).every(([r,v])=>p.res[r]+(income(r)?4:0)>=v)){stock.wait=1;break;}
+      if(cmd({t:'queue',s:s.uid,c})){stock[c]=(stock[c]||0)+1;delete M.lazy[s.uid];}break;}
   }
-  // keep a planet centre clear of our squadrons while our leviathan is being built on it
-  for(const n of G.nodes)if(n.owner===pid&&n.stations.some(x=>x.type==='levi'))for(const f of G.fleets.filter(f=>f.owner===pid&&f.node===n.id&&!f.settled)){
-    const to=n.nbr.find(id=>routeSet(f,pid).has(id)&&!G.fleets.some(g=>g.owner===pid&&g.node===id&&g.cls===f.cls));if(to!=null){f.path=[to];f.bombard=null;}}
-  // workers keep away from enemy war fleets: on or next to one without an escort or a turret, they pull back
-  const dangerW=new Set();for(const f of G.fleets)if(f.owner!==pid&&f.cls!=='spy'&&DR[f.cls].dmg>0&&V.has(f.node)){dangerW.add(f.node);if(!DR[f.cls].ground)for(const x of G.nodes[f.node].nbr)dangerW.add(x);}
-  const guardedW=id=>G.fleets.some(f=>f.owner===pid&&f.node===id&&DR[f.cls].dmg>0)||(G.nodes[id].owner===pid&&armed(G.nodes[id]));
-  for(const w of ws){
-    const at=w.path.length?w.path[w.path.length-1]:w.node;
-    if(!dangerW.has(at)||guardedW(at)||(w.task==='research'&&w.node===p.core))continue;
-    const d=distMap(w.node,K);let best=null,bd=Infinity;
-    for(const [id,dd] of d)if(!dangerW.has(id)&&G.conn[pid].has(id)&&dd<bd){bd=dd;best=id;}
-    if(best==null)best=p.core;
-    const path=best===w.node?[]:findPath(w.node,best,K);
-    if(path){w.path=path;w.task='idle';w.then=null;w.ref=null;w.tech=null;}
+  for(const n of own)for(const s of live(n,'rbarracks')){
+    const has3=(stock.tank||0)+(stock.stomper||0);if(s.queue.length||has3>=5||net<1||rnd()<D.slack)continue;
+    const c=(stock.tank||0)>=3&&!stock.ballista&&p.res.xeno>=3?'ballista':(stock.tank||0)>=4?'stomper':'tank';if(cmd({t:'queue',s:s.uid,c}))stock[c]=(stock[c]||0)+1;}
+  for(const n of own)for(const s of n.stations)if(s.state==='done'&&dockKinds(s).length)for(const c of CLS)if(s.hangar[c].some(d=>!d.upg)){
+    // upgrade first when it can afford to, otherwise out they go
+    if(s.type==='upgrade'&&s.hangar[c].some(d=>!d.up&&!d.upg)&&cmd({t:'upgrade',s:s.uid,c}))continue;
+    cmd({t:'launch',s:s.uid,c,i:-1});}
+  for(const f of mine())if(f.cls==='charger'&&f.settled){for(const c of new Set((f.dock||[]).map(d=>d.c)))cmd({t:'launch',ch:f.id,c,i:-1});}
+  // spare wealth goes into upgrades: siege drones first (they switch barriers off), then the rest
+  if(D.upgrade&&rich>62)for(const n of own)for(const s of live(n,'upgrade')){const f=mine().filter(f=>f.node===n.id&&dU(f.cls)&&upN(f)<f.count&&dockKinds(s).includes(f.cls)).sort((a,b)=>(b.cls==='siege')-(a.cls==='siege')||AI_VAL[b.cls]-AI_VAL[a.cls])[0];
+    if(f&&canPayAt(pid,n.id,DR[f.cls].cost)&&!stationBusy(s)&&cmd({t:'dockone',f:f.id,s:s.uid}))cmd({t:'upgrade',s:s.uid,c:f.cls});}
+  for(const n of own)for(const s of n.stations)if(s.type==='death'&&s.state==='done'&&!s.charge&&s.aim==null&&p.res.xeno>=10&&p.energy>=6){
+    let best=null,bs=30;for(const id of n.nbr){if(!V.has(id)||N[id].owner===pid||G.fleets.some(f=>f.node===id&&f.owner===pid)||G.workers.some(w=>w.node===id&&w.owner===pid))continue;
+      const v=army(fAt(id))+12*(foeWk.get(id)||[]).length+(foe(N[id].owner)?sum(N[id].stations.filter(s=>s.state==='done'),()=>10):0);if(v>bs){bs=v;best=id;}}
+    if(best!=null)cmd({t:'aim',s:s.uid,to:best});}
+
+  aiWar(p,{D,M,V,space,foeAt:fAt,foeWk,hot,guns,biting,home,cores,main,seenF,near,T,dHome});
+  aiWork(p,{D,M,V,foeAt:fAt,foeWk,hot,guns,biting,home,cores,main,near,armyN,building,need,trip,income,centres,T,seenF});
+}
+/* War: hold home, then the best attacks it expects to win, then everyone else gathers at the rally tile */
+function aiWar(p,X){
+  const {D,M,V,space,foeAt,foeWk,hot,guns,biting,home,cores,main,seenF,near,T,dHome}=X,pid=p.id,N=G.nodes,conn=G.conn[pid],core=N[p.core];
+  const cmd=c=>applyCmd(pid,c),foe=o=>isFoe(pid,o),sum=(a,f)=>a.reduce((s,x)=>s+f(x),0),mine=()=>G.fleets.filter(f=>f.owner===pid);
+  for(const f of mine())if(stuck(f)&&!fleetOnGrid(f))cmd({t:'selfdestruct',f:f.id}); // empty drones hold the others back
+  for(const f of mine()){if(!G.fleets.includes(f)||f.settled)continue;if(f.path.length||f.bombard!=null)cmd({t:'fstop',f:f.id});
+    if(f.cls==='charger'||f.cls==='leviathan')continue;
+    for(const g of mine())if(g!==f&&g.cls===f.cls&&g.node===f.node&&!g.settled&&f.count+g.count<=capFor(pid,f.cls))cmd({t:'merge',src:g.id,tgt:f.id});}
+  const all=mine().filter(f=>!stuck(f)&&!f.settled),clean=new Set([...space].filter(id=>!hot(id)));
+  const pool=new Set(all.filter(f=>!DR[f.cls].ground&&!['spy','charger','leviathan'].includes(f.cls)));
+  const spd=f=>DR[f.cls].spd,lev=all.filter(f=>f.cls==='leviathan'),occ={}; // occ: places taken by squads that stay or are on their way
+  const take=(f,id)=>{const o=occ[id]=occ[id]||{};o[f.cls]=(o[f.cls]||0)+f.count;},room=(f,id)=>((occ[id]||{})[f.cls]||0)+f.count<=capFor(pid,f.cls);
+  const maps=new Map(),to=id=>{if(!maps.has(id)){const s=new Set(clean);s.add(id);maps.set(id,distMap(id,s));}return maps.get(id);};
+  const far=(f,id)=>{const d=to(id);if(d.has(f.node))return d.get(f.node);let b=99;for(const x of N[f.node].nbr)if(d.has(x)&&x!==f.node)b=Math.min(b,d.get(x)+1);return b;};
+  const go=(f,id,sync)=>{const d=to(id);let c=f.node;const path=[];while(c!==id&&path.length<50){let b=null,bd=c===f.node?99:d.get(c);for(const x of N[c].nbr)if(d.has(x)&&d.get(x)<bd){bd=d.get(x);b=x;}if(b==null)return false;path.push(b);c=b;}
+    if(!path.length)return true;if(!cmd({t:'fmove',f:f.id,to:id,path}))return false;f.sync=sync||null;return true;};
+  const charge=(f,dist,id)=>{const off=N[id].planet!=null&&!conn.has(id)?1:.5;return Math.min(...f.en)>=dist/spd(f)*off+1;};
+
+  /* catapults with something to shell next door fire first; the volley is counted in the plans below */
+  const shell={};
+  for(const f of [...pool])if(f.cls==='catapult'){let best=null,bs=0;const shots=Math.min(f.count,Math.floor(p.res.iron));if(shots<1)continue;
+    for(const id of N[f.node].nbr){if(!V.has(id)||shell[id]>=40)continue;const n=N[id],mineOwn=foe(n.owner);
+      const dmg=2*shots-(mineOwn?10*live(n,'barrier').filter(s=>!s.off).length:0);if(dmg<=0)continue;
+      const t=mineOwn?liveTurrets(n):[],v=t.length?30+t.length*2:foeAt(id).length?24+Math.min(12,sum(foeAt(id),g=>g.count)):mineOwn&&n.type==='core'&&n.coreHp>0?(dmg>10||shell[id]?26:12):(foeWk.get(id)||[]).length?16:0;if(v>bs){bs=v;best=[id,dmg];}}
+    if(best&&cmd({t:'bomb',f:f.id,to:best[0]})){shell[best[0]]=(shell[best[0]]||0)+best[1];pool.delete(f);take(f,f.node);}}
+  const shelled=(s,dmg)=>{for(const t of s.t){const k=Math.min(t.hp,dmg);t.hp-=k;dmg-=k;}s.t=s.t.filter(t=>t.hp>0);return s;};
+
+  /* hold home: whoever could reach the core in two turns is fought on paper together; call back just enough squadrons */
+  const close=near.filter(f=>home(f.node)<=2*spd(f)&&home(f.node)<=3);let alarm=false;
+  if(close.length){const A=aiSide(close),g=[...pool].filter(f=>f.node===core.id),bad=()=>{const r=aiSim(A,aiSide(g,core));return r.win||r.coreDead;};
+    if(bad()){alarm=true;for(const f of [...pool].filter(f=>f.node!==core.id).sort((a,b)=>home(a.node)-home(b.node)||a.id-b.id)){if(home(f.node)>5)break;g.push(f);if(!bad())break;}}
+    const keep=alarm||aiSim(A,aiSide([],core)).win||aiSim(A,aiSide([],core)).coreDead;
+    if(keep)for(const f of g){if(!room(f,core.id))continue;pool.delete(f);take(f,core.id);if(f.node!==core.id)go(f,core.id);}}
+
+  /* targets, each with what it is worth on top of the drones and turrets destroyed there */
+  const land=new Set();for(const id of conn){land.add(id);N[id].nbr.forEach(x=>land.add(x));}
+  const tg=[];
+  for(const id of space){const n=N[id],o=foe(n.owner)?n.owner:null,fl=foeAt(id),wk=(foeWk.get(id)||[]).length;if(o==null&&!fl.length&&!(wk&&land.has(id)))  {if(n.type!=='deadcore')continue;}
+    let v=0;if(o!=null&&n.type==='core')v=170;
+    else{if(o!=null)v+=3+5*n.stations.filter(s=>s.state==='done'&&!isTurret(s.type)).length+(n.center?(G.mode==='conquest'?40+P(o).gold*.6:30):0)+(n.type==='captured'?45:0);
+      if(n.type==='deadcore')v+=G.workers.some(w=>w.owner===pid&&(w.path.at(-1)??w.node)===id)?30:12;
+      v+=wk*(guns(id)?6:13);if(land.has(id)&&fl.length)v+=14;}
+    tg.push({id,v,near:land.has(id),k:v+sum(fl,f=>f.count*AI_VAL[f.cls])*.5-home(id)*2});}
+  tg.sort((a,b)=>b.k-a.k||a.id-b.id);
+  const list=tg.filter((t,i)=>i<14||N[t.id].type==='core');
+  const reserves=(id,e)=>{const n=N[id],s=[...foeAt(id)];const hop=n.type==='core'&&e>1?2:1;if(hop===2||n.nbr.some(biting)){const d=distMap(id,V,hop);for(const f of seenF)if(f.node!==id&&d.has(f.node)&&DR[f.cls].dmg>0&&!DR[f.cls].ground)s.push(f);}return s;};
+  const plan=(t,squads,edge)=>{ // the squads (nearest first) that should go together, and how it would end
+    const n=N[t.id],c=squads.map(f=>({f,d:far(f,t.id)})).filter(x=>x.d<=14&&x.d>0&&charge(x.f,x.d,t.id)).sort((a,b)=>a.d-b.d||a.f.id-b.f.id);
+    if(!c.length)return null;let best=null,g=[],cnt={},dmax=0,sp=9;const isCore=n.type==='core'&&n.coreHp>0;
+    for(let i=0;i<c.length&&i<16;i++){const {f,d}=c[i];if((cnt[f.cls]||0)+f.count>capFor(pid,f.cls))continue;
+      if(d>c[0].d+6)break;cnt[f.cls]=(cnt[f.cls]||0)+f.count;g.push(f);dmax=Math.max(dmax,d);sp=Math.min(sp,spd(f));
+      if(!g.some(x=>DR[x.cls].dmg>0))continue;
+      const e=Math.ceil(dmax/sp),fl=reserves(t.id,e),ex={};
+      if(isCore){const k=Math.min(6,Math.floor(e*.5*Math.max(1,sum([...V],x=>N[x].owner===n.owner?live(N[x],'kazarm').length:0))));if(k&&D.counter)ex.bomber=k;}
+      const B=aiSide(fl,foe(n.owner)?n:null,ex);if(shell[t.id])shelled(B,shell[t.id]);
+      const r=aiSim(aiSide(g),B,edge);if(!(r.win||(isCore&&r.coreDead)))continue;
+      if(isCore&&sum(g,x=>x.count)<D.big)continue;
+      const gain=t.v+r.lossB-r.lossA*.9;if(gain<=0||(!isCore&&r.lossA>(r.lossB+t.v)*.8))continue;
+      if(!isCore&&e>9)continue;
+      let s=gain/(e+1.5);if(M.tgt===t.id)s*=1.3;if(!best||s>best.s)best={t,g:[...g],s,e,sp,r};}
+    return best;};
+  const may=t=>N[t.id].type==='core'?G.turn>=D.coreAt:G.turn>=D.wait||(t.near&&!foe(N[t.id].owner));let struck=null;
+  for(let k=0;k<D.plans+(D.plans>1&&pool.size>6?2:0)&&pool.size;k++){
+    let b=null;for(const t of list){if(!may(t)||t.used)continue;const x=plan(t,[...pool],D.edge);if(x&&(!b||x.s>b.s))b=x;}
+    if(!b)break;b.t.used=true;if(!struck||N[b.t.id].type==='core')struck=b.t.id;
+    // everyone arrives in the same turn: the far ones fly, the near ones wait where they are
+    for(const f of b.g){pool.delete(f);if(Math.ceil(far(f,b.t.id)/b.sp)>=b.e&&go(f,b.t.id,b.sp))take(f,b.t.id);else take(f,f.node);}
   }
-  const targeted=new Set(ws.filter(w=>w.then||w.path.length).map(w=>w.path.length?w.path[w.path.length-1]:w.node));
-  const minedHere=id=>ws.some(w=>w.node===id&&(w.task==='mine'||(w.then&&w.then.task==='mine')));
-  const researchers=ws.filter(w=>w.task==='research'||(w.then&&w.then.task==='research')).length;
-  const send=(w,id,task,ref,tech)=>{if(dangerW.has(id)&&!guardedW(id))return false;if(w.node===id){w.task=task;w.ref=ref??null;w.tech=tech||null;w.then=null;w.path=[];}else{const path=findPath(w.node,id,K);if(!path)return false;w.path=path;w.task='idle';w.then={task,ref:ref??null,tech:tech||null};}targeted.add(id);return true;};
-  const miningOf=r=>ws.some(w=>(w.task==='mine'&&G.nodes[w.node].res===r)||(w.then&&w.then.task==='mine'&&G.nodes[w.path.at(-1)??w.node].res===r));
-  const scarce=['iron','copper','silicon'].find(r=>p.res[r]<12&&!miningOf(r));
-  if(scarce&&!ws.some(w=>w.task==='idle'&&!w.path.length)){
-    const rich=ws.filter(w=>w.task==='mine'&&!w.path.length).sort((a,b)=>p.res[G.nodes[b.node].res]-p.res[G.nodes[a.node].res])[0];
-    if(rich&&p.res[G.nodes[rich.node].res]>(workerTotal(p)<4?10:DF.reserve<10?18:40))rich.task='idle';
-    // short of workers and of a basic resource: the starium miner switches to it (starium can wait)
-    else if(workerTotal(p)<5){const gm=ws.find(w=>w.task==='mine'&&!w.path.length&&G.nodes[w.node].center);if(gm)gm.task='idle';}
+  M.tgt=struck;
+  /* rally tile: the last tile of its own network on the way to the main enemy, where batteries stay full */
+  const goal=cores[0]?cores[0].core:(tg[0]?tg[0].id:null);let rally=core.id;
+  if(goal!=null){const path=findPath(core.id,goal,space);if(path)for(const id of path){if(!conn.has(id)||N[id].center||N[id].nbr.some(guns))break;rally=id;}}
+  const risky=(id,l)=>{const a=seenF.filter(f=>DR[f.cls].dmg>0&&!DR[f.cls].ground&&(f.node===id||N[id].nbr.includes(f.node)));return a.length&&aiSim(aiSide(a),aiSide(l,N[id].owner===pid?N[id]:null)).win;};
+  if(rally!==core.id&&risky(rally,[...pool].filter(f=>home(f.node)<=home(rally)+2)))rally=core.id;
+  /* artillery camp: with catapults and no assault that would work yet, settle next to the enemy's guns and shell them */
+  const cats=sum([...pool],f=>f.cls==='catapult'?f.count:0);
+  if(cats>=3&&p.res.iron>=8&&G.turn>=D.wait&&D.plans>1){let best=null,bs=-1;
+    for(const t of list){if(!guns(t.id))continue;for(const s of N[t.id].nbr){if(!clean.has(s)||N[s].nbr.filter(guns).length>2)continue;
+      const g=[],cnt={};for(const f of [...pool].sort((a,b)=>far(a,s)-far(b,s)||a.id-b.id)){const d=far(f,s);if(d>10||!charge(f,d+3,s)||(cnt[f.cls]||0)+f.count>capFor(pid,f.cls))continue;cnt[f.cls]=(cnt[f.cls]||0)+f.count;g.push(f);}
+      if(!g.some(f=>f.cls==='catapult')||g.length<2)continue;const e=seenF.filter(f=>DR[f.cls].dmg>0&&hexDist(N[f.node],N[s])<=2);
+      if(e.length&&!aiSim(aiSide(g),aiSide(e),D.edge).win)continue;const dm=Math.max(...g.map(f=>far(f,s))),v=(N[t.id].type==='core'?60:20)+sum(liveTurrets(N[t.id]),()=>8)-dm*4;if(v>bs){bs=v;best={s,g,dm};}}}
+    if(best)for(const f of best.g){pool.delete(f);const d=far(f,best.s);if(d>=best.dm&&d>0&&go(f,best.s,1))take(f,best.s);else take(f,f.node);}}
+  /* the rest: wait for a claiming worker on enemy land, get out of the way of stronger groups, or gather at the rally tile */
+  M.hold=M.hold||{};
+  const spots=[rally,...N[rally].nbr.filter(id=>conn.has(id)&&!N[id].center).sort((a,b)=>home(b)-home(a)||a-b),core.id];
+  for(const f of [...pool].sort((a,b)=>b.count-a.count||a.id-b.id)){
+    const n=N[f.node],with_=[...pool].filter(g=>g.node===f.node);
+    if(risky(f.node,with_)&&f.node!==core.id){if(room(f,core.id)&&go(f,core.id)){take(f,core.id);continue;}}
+    if((foe(n.owner)||n.type==='deadcore')&&DR[f.cls].dmg>0&&!guns(f.node)&&G.workers.some(w=>w.owner===pid&&(w.path.at(-1)??w.node)===f.node)&&(M.hold[f.id]=(M.hold[f.id]||0)+1)<=7){take(f,f.node);continue;}
+    delete M.hold[f.id];
+    const s=spots.find(id=>room(f,id)&&(id===f.node||far(f,id)<99));
+    if(s!=null&&s!==f.node&&go(f,s))take(f,s);else take(f,f.node);
   }
-  // stop mining resources that are already full
-  for(const w of ws)if(w.task==='mine'&&!G.nodes[w.node].center&&resTotal(p)>=resCap(pid))w.task='idle';
-  // conquest: claim every reachable planet centre and keep one worker mining starium on each one we own
-  for(const pl of G.planets||[]){
-    const c=G.nodes[pl.center];
-    if(!K.has(c.id)||targeted.has(c.id)||warFleetsAt(pid,c.id).length)continue;
-    const mining=ws.some(w=>(w.node===c.id&&w.task==='mine')||(w.then&&w.then.task==='mine'&&w.path.at(-1)===c.id));
-    if(c.owner===pid&&mining)continue;
-    if(c.owner===pid&&scarce&&workerTotal(p)<5)continue; // basic resources first while we are short of workers
-    if(c.owner!=null&&c.owner!==pid)continue;
-    const d=distMap(c.id,K);
-    const w=ws.filter(w=>!w.path.length&&!w.then&&w.task!=='research'&&!(G.nodes[w.node].center&&w.task==='mine')).sort((a,b)=>(d.get(a.node)??99)-(d.get(b.node)??99))[0];
-    if(w&&(d.get(w.node)??99)<=12)send(w,c.id,c.owner===pid?'mine':'claim');
+  for(const id in M.hold)if(!G.fleets.some(f=>f.id===+id))delete M.hold[id];
+  /* leviathans fight alone: each strikes whatever it beats, otherwise it stands guard near the rally tile */
+  for(const f of lev){let b=null;for(const t of list){if((occ[t.id]&&Object.keys(occ[t.id]).length)||!t.near&&G.turn<D.wait)continue;const x=plan(t,[f],D.edge);if(x&&(N[t.id].type==='core'||x.r.lossA===0)&&(!b||x.s>b.s))b=x;}
+    if(b){cmd({t:'fmove',f:f.id,to:b.t.id});continue;}
+    if(N[f.node].center||home(f.node)>home(rally)+3){const s=[rally,...N[rally].nbr].filter(id=>conn.has(id)&&!leviBlocks(f,id)&&!(occ[id]&&Object.keys(occ[id]).length)).sort((a,b)=>a-b)[0]??N[f.node].nbr.find(id=>!leviBlocks(f,id)&&!hot(id)&&!occ[id]);if(s!=null&&s!==f.node)cmd({t:'fmove',f:f.id,to:s});}}
+  /* rovers hold their planet */
+  for(const f of all)if(DR[f.cls].ground)aiRover(f,p,V,foeAt,foeWk);
+  /* spies look for enemy cores, then watch the nearest one from next door */
+  for(const f of all)if(f.cls==='spy'){const d=distMap(f.node,space);let t=null,bd=99;for(const q of cores)if(d.has(q.core)&&d.get(q.core)<bd){bd=d.get(q.core);t=q.core;}
+    if(t!=null){if(bd>1){const path=findPath(f.node,t,space);if(path&&path.length>1)cmd({t:'fmove',f:f.id,to:path.at(-2)});}}
+    else{let b=null;for(const [id,dd] of d)if(dd>0&&!p.explored.has(id)&&!hot(id)&&(b==null||home(id)-dd*.5>home(b)-d.get(b)*.5))b=id;if(b!=null)cmd({t:'fmove',f:f.id,to:b});}}
+  // nobody may stand where its leviathan is being built
+  for(const n of N)if(n.owner===pid&&n.stations.some(s=>s.type==='levi'))for(const f of mine())if(f.node===n.id&&!f.path.length&&!f.settled){const x=n.nbr.find(id=>V.has(id)&&planetOk(pid,f.cls,id)&&!hot(id)&&!leviBlocks(f,id)&&(!DR[f.cls].ground||N[id].planet===n.planet)&&tileCount(pid,id,f.cls)+f.count<=capFor(pid,f.cls));if(x!=null)cmd({t:'fmove',f:f.id,to:x});}
+}
+// rovers: ballistas shell neighbours, the others clear their planet of enemies they can beat, then stand on the centre
+function aiRover(f,p,V,foeAt,foeWk){
+  const pid=p.id,N=G.nodes,cmd=c=>applyCmd(pid,c),g=new Set([...groundSet(f.node)].filter(id=>V.has(id))),any=id=>foeAt(id).length||(foeWk.get(id)||[]).length;
+  if(f.cls==='ballista'){const t=N[f.node].nbr.filter(id=>V.has(id)&&any(id)).sort((a,b)=>foeAt(b).length-foeAt(a).length||a-b)[0],cr=Math.min(maxCharge(f),Math.floor(p.res.xeno/2));if(t!=null&&cr>=2&&cmd({t:'bomb',f:f.id,to:t,cr}))return;}
+  const d=distMap(f.node,g),pal=G.fleets.filter(x=>x.owner===pid&&x.node===f.node&&x.cls!=='spy');let t=null,bd=99;
+  for(const [id,dd] of d)if(dd>0&&dd<bd&&any(id)&&(!foeAt(id).length||aiSim(aiSide(pal),aiSide(foeAt(id),isFoe(pid,N[id].owner)?N[id]:null),.95).win)){bd=dd;t=id;}
+  const c=G.planets[N[f.node].planet].center;if(t==null&&N[c].owner===pid&&!N[c].stations.some(s=>s.type==='levi'))t=c;
+  if(t!=null&&t!==f.node&&d.has(t)&&tileCount(pid,t,f.cls,f)+f.count<=capFor(pid,f.cls))cmd({t:'fmove',f:f.id,to:t});
+}
+/* Workers: finish what they are at, then research, build, mine what the plan needs, claim land by worth, scout */
+function aiWork(p,X){
+  const {D,M,V,foeAt,foeWk,hot,guns,biting,home,cores,building,need,trip,income,centres,T,seenF}=X,pid=p.id,N=G.nodes,conn=G.conn[pid],core=N[p.core];
+  const cmd=c=>applyCmd(pid,c),foe=o=>isFoe(pid,o),ws=G.workers.filter(w=>w.owner===pid),J=M.job,end=w=>w.path.length?w.path.at(-1):w.node;
+  for(const id in J)if(!ws.some(w=>w.id===+id))delete J[id];
+  /* danger: tiles an enemy squadron stands on or can reach next turn, unless its own guns or drones cover them */
+  const cover=id=>id===p.core||(N[id].owner===pid&&armed(N[id]))||G.fleets.some(f=>f.owner===pid&&f.node===id&&DR[f.cls].dmg>0&&!f.path.length)||G.fleets.some(f=>f.owner===pid&&f.path.length&&f.path.at(-1)===id);
+  const danger=new Set();for(const f of seenF)if(DR[f.cls].dmg>0){danger.add(f.node);if(!DR[f.cls].ground)N[f.node].nbr.forEach(x=>danger.add(x));}
+  for(const id of [...danger])if(cover(id))danger.delete(id);
+  const safe=new Set([...V].filter(id=>!danger.has(id)&&(!guns(id)||cover(id)&&false)));
+  const maps=new Map(),dm=a=>{if(!maps.has(a))maps.set(a,distMap(a,safe));return maps.get(a);},dist=(w,id)=>dm(w.node).get(id)??99;
+  const taken=new Map();const book=(id)=>taken.set(id,(taken.get(id)||0)+1);
+  const go=(w,id,task)=>{delete J[w.id];const path=w.node===id?null:findPath(w.node,id,safe);if(w.node!==id&&!path)return false;
+    if(!cmd(task==='mine'||task==='claim'?{t:'wgo',w:w.id,to:id,task}:w.node===id?{t:'task',w:w.id,task:'idle'}:{t:'wmove',w:w.id,to:id,path}))return false;
+    if(path&&w.path.length)w.path=path;book(id);return true;};
+  // run from danger
+  for(const w of ws)if((danger.has(w.node)||danger.has(end(w)))&&!(w.node===p.core&&!w.path.length)){let b=null,bd=99;for(const [id,d] of distMap(w.node,V))if(d<bd&&!danger.has(id)&&!guns(id)&&(conn.has(id)||d<2)){bd=d;b=id;}
+    delete J[w.id];if(b!=null&&b!==w.node){const path=findPath(w.node,b,V);cmd({t:'wmove',w:w.id,to:b,path});}else if(w.path.length)cmd({t:'task',w:w.id,task:'idle'});w.fled=G.turn;}
+  /* jobs whose worker has arrived */
+  for(const w of ws){const j=J[w.id];if(!j||w.path.length)continue;delete J[w.id];if(w.node!==j.n)continue;
+    if(j.k==='research'){const t=aiTech(p,X);if(t)cmd({t:'research',w:w.id,tech:t});}
+    else if(j.k==='build')cmd({t:'task',w:w.id,task:'build',ref:j.ref});
+    else if(j.k==='fix')cmd({t:'task',w:w.id,task:'fix',ref:j.ref});}
+  // a claim that can't go through (someone else's worker is there) is given up after 3 turns
+  for(const w of ws){if(w.task==='claim'&&!w.path.length&&!(w.trail&&w.trail.length>1)){J['c'+w.id]=null;delete J['c'+w.id];w.aiTry=(w.aiTry||0)+1;if(w.aiTry>3){M.skip[w.node]=G.turn+12;w.aiTry=0;cmd({t:'task',w:w.id,task:'idle'});}}else w.aiTry=0;}
+  // nothing to gain from mining into a full store, or on cut-off land without storage
+  const gap=r=>need[r]-p.res[r],urge=(r,k)=>need[r]/(p.res[r]+16*k+4),full=resTotal(p)>=resCap(pid)-1;
+  for(const w of ws)if(w.task==='mine'&&!w.path.length&&!N[w.node].center){const r=N[w.node].res;if(N[w.node].owner!==pid||(full&&p.res[r]>25)||p.res[r]>need[r]*1.6+(r==='xeno'?10:26)||(!conn.has(w.node)&&!clusterOf(pid,w.node).some(x=>storeCap(x)>storeHeld(x))))cmd({t:'task',w:w.id,task:'idle'});}
+  const busy=w=>w.path.length||w.then||J[w.id]||w.fled===G.turn||['build','research','fix','claim','diplo'].includes(w.task);
+  let idle=ws.filter(w=>!busy(w)&&w.task==='idle');
+  if(D.slack)idle=idle.filter(()=>rnd()>=D.slack*.7);
+  for(const w of ws)if(w.path.length||w.task!=='idle')book(end(w));
+  const plenty=r=>p.res[r]>need[r]*1.4+(r==='xeno'?6:18);
+  const minersOf=r=>ws.filter(w=>(w.task==='mine'&&N[w.node].res===r)||(w.then&&w.then.task==='mine'&&N[end(w)].res===r)).length;
+  const pull=()=>{ // take the miner of whatever is most plentiful
+    const m=ws.filter(w=>w.task==='mine'&&!w.path.length&&!N[w.node].center&&w.fled!==G.turn).sort((a,b)=>gap(N[a.node].res)-gap(N[b.node].res)||a.id-b.id);return m[0]||null;};
+  const nearest=(id,l,max=99)=>{let b=null,bd=max+1;for(const w of l){const d=dist(w,id);if(d<bd){bd=d;b=w;}}return b;};
+  const use=w=>{idle=idle.filter(x=>x!==w);};
+  const give=(id,task,job,max,force)=>{let w=nearest(id,idle,max);if(!w&&force)w=nearest(id,ws.filter(w=>!busy(w)&&!(N[w.node].center&&w.task==='mine')),max);if(!w)return false;
+    if(job&&w.node===id){use(w);if(job.k==='build')return cmd({t:'task',w:w.id,task:'build',ref:job.ref});if(job.k==='fix')return cmd({t:'task',w:w.id,task:'fix',ref:job.ref});if(job.k==='research')return cmd({t:'research',w:w.id,tech:job.t});}
+    if(!go(w,id,task))return false;if(job)J[w.id]={...job,n:id};use(w);return true;};
+  const jobs=k=>Object.values(J).filter(j=>j.k===k).length;
+  /* 1. buildings under way (two workers each while the building needs it), a planned site nobody stands on */
+  for(const {n,s} of building){if(!n.stations.includes(s)||s.state!=='build'||danger.has(n.id))continue;const on=ws.filter(w=>w.task==='build'&&w.ref===s.uid).length+Object.values(J).filter(j=>j.ref===s.uid).length;
+    const wantB=Math.min(s.work,s.type==='kazarm'||s.type==='levi'||s.type==='borehole'?2:1);for(let i=on;i<wantB;i++)if(!give(n.id,null,{k:'build',ref:s.uid},i?3:20,i===0))break;}
+  if(trip!=null&&!ws.some(w=>end(w)===trip&&w.task!=='research')&&!danger.has(trip))give(trip,null,{k:'site'},12,true);
+  /* 2. fallen cores first: +10 energy, +100 space and everything its owner had */
+  for(const id of V)if((N[id].type==='deadcore'||(N[id].type==='captured'&&foe(N[id].owner)))&&!taken.has(id)&&!danger.has(id)&&!guns(id)&&!M.skip[id])give(id,'claim',null,25,true);
+  /* 3. starium: one miner on every centre it holds */
+  for(const c of centres)if(!danger.has(c.id)&&!ws.some(w=>end(w)===c.id&&(w.task==='mine'||(w.then&&w.then.task==='mine')||(w.task==='build'))))give(c.id,'mine',null,14,true);
+  const W=ws.length,miners=()=>ws.filter(w=>(w.task==='mine'||(w.then&&(w.then.task==='mine'||(w.then.task==='claim'&&N[end(w)].res)))||(w.task==='claim'&&N[w.node].res))&&!N[end(w)].center).length;
+  const claiming=()=>ws.filter(w=>(w.task==='claim'&&!N[w.node].res)||(w.then&&w.then.task==='claim'&&!N[end(w)].res)).length+jobs('scout');
+  /* 4. research, once enough workers mine */
+  const enough=W<9?Math.max(2,W-2):W-Math.min(4,D.crew+1),rs=ws.filter(w=>w.task==='research').length+jobs('research'),rMax=!has(pid,'barrack')?2:miners()+(idle.length>1?1:0)<enough?0:Math.min(D.research,W>8?9:1);
+  for(let i=rs;i<rMax;i++){const t=aiTech(p,X);if(!t)break;if(!give(p.core,null,{k:'research',t},W<9?3:6,false))break;}
+  /* 5. broken stations on its own land work again after one turn of repair */
+  for(const n of N)if(n.owner===pid&&!danger.has(n.id))for(const s of n.stations)if(s.state==='destroyed'&&!Object.values(J).some(j=>j.ref===s.uid)&&!ws.some(w=>w.ref===s.uid))give(n.id,null,{k:'fix',ref:s.uid},4,false);
+  /* 6. land worth claiming */
+  const mineable=(id,r)=>N[id].res===r&&N[id].planet==null&&!taken.has(id)&&!danger.has(id)&&!M.skip[id];
+  const steps=new Set(); // free tiles on the way from its network to a planet centre, a cut-off part of its land or a fallen core
+  const open=id=>V.has(id)&&(N[id].owner==null||N[id].owner===pid)&&!guns(id),lanes=new Set([...V].filter(open));
+  const ends=[...(G.planets||[]).map(pl=>pl.center).filter(id=>V.has(id)&&!conn.has(id)&&(N[id].owner==null||N[id].owner===pid)&&home(id)<(D.crew>1?12:7)),...N.filter(n=>n.owner===pid&&!conn.has(n.id)).map(n=>n.id)];
+  {const seen=new Set(conn),from=new Map(),q=[...conn];while(q.length){const id=q.shift();for(const x of N[id].nbr)if(!seen.has(x)&&lanes.has(x)){seen.add(x);from.set(x,id);q.push(x);}}
+    for(const e of ends){let c=e;while(from.has(c)){if(N[c].owner==null&&!N[c].center)steps.add(c);c=from.get(c);}}}
+  const worth=id=>{const n=N[id];if(n.owner===pid||n.type==='core'||n.type==='wreck'||taken.has(id)||danger.has(id)||M.skip[id]||hot(id))return -99;
+    if(foe(n.owner)&&G.turn<D.wait)return -99;
+    if(foe(n.owner)&&(foeWk.get(id)||[]).some(w=>w.owner===n.owner))return -99;
+    if(n.owner!=null&&!foe(n.owner))return -99;
+    const link=n.nbr.some(x=>conn.has(x)),cut=n.nbr.some(x=>N[x].owner===pid&&!conn.has(x));let v=2;
+    if(n.res)v+=n.res==='xeno'?(income('xeno')?3:6+(T.mix.siege?3:0)):income(n.res)?1.5+Math.max(0,Math.min(2,gap(n.res)/20)):6;
+    if(n.center)v+=link?16:7;else if(n.planet!=null)v+=.5;
+    if(steps.has(id)&&link)v+=8;if(link&&cut)v+=6;if(!link)v-=n.center||n.type==='deadcore'?0:5;
+    if(foe(n.owner))v+=3+2*n.stations.filter(s=>!isTurret(s.type)).length;
+    v+=.3*n.nbr.filter(x=>N[x].owner===pid).length;
+    for(const q of cores)if(N[q.core].nbr.includes(id))v-=4;
+    return v;};
+  const wv=new Map();for(const id of safe){const v=worth(id);if(v>-50)wv.set(id,v);}
+  const step=has(pid,'thrusters')?.6:1.1;
+  const claimFor=w=>{let b=null,bs=-3;for(const [id,d] of dm(w.node)){if(!wv.has(id)||taken.has(id))continue;const s=wv.get(id)-d*step;if(s>bs){bs=s;b=id;}}return b;};
+  const mineFor=w=>{let b=null,bs=-1e9;const e=energyProd(pid)-energyUse(pid);if(e<.5&&p.energy<6)return null;
+    for(const r of RES){const g=30*urge(r,minersOf(r));if((full&&p.res[r]>20)||plenty(r))continue;
+      for(const [id,d] of dm(w.node)){if(!mineable(id,r))continue;const n=N[id],ownIt=n.owner===pid&&conn.has(id),free=n.owner==null&&n.nbr.some(x=>conn.has(x));if(!ownIt&&!free)continue;
+        const s=Math.min(60,g)-d*3-(ownIt?0:4);if(s>bs){bs=s;b=[id,ownIt];}}}
+    return b&&bs>-45?b:null;};
+  const others=ws.filter(w=>['research','build'].includes(w.task)).length+centres.length;
+  const crew=Math.min(D.crew,Math.max(1,Math.floor((W-3)/3)),wv.size);
+  /* 7. a scout: look for enemy cores. A tile a worker has passed stays in sight, so one trip past a core is worth a spy */
+  const scouting=jobs('scout');
+  const scout=w=>{let b=null,bs=-1e9;for(const [id,d] of dm(w.node)){if(!d||p.explored.has(id)||taken.has(id)||hot(id))continue;const unknown=6-N[id].nbr.filter(x=>V.has(x)).length;if(!unknown)continue;
+      const s=unknown*1.5+Math.min(8,home(id))*.7-d*1.2;if(s>bs){bs=s;b=id;}}if(b!=null&&go(w,b,null)){J[w.id]={k:'scout',n:b};return true;}return false;};
+  if(!scouting&&G.turn>=D.scout&&miners()>=enough&&(!cores.length||(G.turn%9===0&&cores.length<G.players.filter(q=>q.alive&&foe(q.id)).length))){const w=idle[idle.length-1]||(G.turn>12?pull():null);if(w&&scout(w))use(w);}
+  for(const w of [...idle]){
+    const m=claiming()<crew&&miners()>=enough?null:mineFor(w);
+    if(m&&go(w,m[0],m[1]?'mine':'claim'))continue;
+    const c=claimFor(w);if(c!=null&&go(w,c,'claim'))continue;
+    const m2=m?null:mineFor(w);if(m2&&go(w,m2[0],m2[1]?'mine':'claim'))continue;
+    if(D.scout<9&&scouting<2)scout(w);
   }
-  // link owned planet centres to the core network by claiming the free tiles on the shortest route
-  for(const pl of G.planets||[]){
-    const c=G.nodes[pl.center];if(c.owner!==pid||conn.has(c.id))continue;
-    const route=findPath(p.core,c.id,new Set(G.nodes.filter(n=>K.has(n.id)&&(n.owner==null||n.owner===pid)).map(n=>n.id)));if(!route)continue;
-    const gap=route.find(id=>G.nodes[id].owner==null&&!targeted.has(id)&&!warFleetsAt(pid,id).length);if(gap==null)continue;
-    const d=distMap(gap,K);
-    const w=ws.filter(w=>!w.path.length&&!w.then&&w.task!=='research'&&!(G.nodes[w.node].center&&w.task==='mine')).sort((a,b)=>(d.get(a.node)??99)-(d.get(b.node)??99))[0];
-    if(w&&(d.get(w.node)??99)<=10)send(w,gap,'claim');
-  }
-  // reconnect cut-off land that our workers mine: claim the free gap tiles back to the core's network
-  {const cut=[...new Set([...ws.filter(w=>!w.path.length&&w.task==='mine'&&!conn.has(w.node)&&G.nodes[w.node].owner===pid).map(w=>w.node),...G.nodes.filter(n=>n.owner===pid&&!conn.has(n.id)&&(n.res||n.stations.length||n.center)).map(n=>n.id)])];
-   for(const id of cut.slice(0,2)){
-    const route=findPath(p.core,id,new Set(G.nodes.filter(n=>K.has(n.id)&&(n.owner==null||n.owner===pid)).map(n=>n.id)));if(!route)continue;
-    const gap=route.find(x=>G.nodes[x].owner==null&&!targeted.has(x)&&!warFleetsAt(pid,x).length);if(gap==null)continue;
-    const d=distMap(gap,K);
-    const w=ws.filter(w=>!w.path.length&&!w.then&&w.task!=='research').sort((a,b)=>(d.get(a.node)??99)-(d.get(b.node)??99))[0];
-    if(w&&send(w,gap,'claim'))targeted.add(gap);}}
-  // a miner on cut-off land with no storage room there stops, so it can be sent somewhere useful
-  for(const w of ws)if(w.task==='mine'&&!w.path.length&&!conn.has(w.node)&&!G.nodes[w.node].center&&!clusterOf(pid,w.node).some(x=>storeCap(x)>storeHeld(x)))w.task='idle';
-  // pull the nearest worker off its job to claim a fallen core within 8 hops
-  for(const n of G.nodes){
-    if(n.type!=='deadcore'||!K.has(n.id)||targeted.has(n.id)||warFleetsAt(pid,n.id).length)continue;
-    const d=distMap(n.id,K);
-    const w=ws.filter(w=>!w.path.length&&!w.then&&w.task!=='research').sort((a,b)=>(d.get(a.node)??99)-(d.get(b.node)??99))[0];
-    if(w&&(d.get(w.node)??99)<=8)send(w,n.id,'claim');
-  }
-  const idle=ws.filter(w=>!w.path.length&&!w.then&&(w.task==='idle'||w.task==='claim')&&rnd()<DF.think);
-  // a planned build site needs a worker standing on it before the station can be started
-  if(p.aiGo!=null){
-    const g=p.aiGo;
-    if(ws.some(w=>w.node===g&&!w.path.length)||G.nodes[g].owner!==pid)p.aiGo=null;
-    else if(!targeted.has(g)){
-      const d=distMap(g,K);
-      const pool=idle.length?idle:ws.filter(w=>!w.path.length&&!w.then&&w.task==='mine');
-      const w=pool.sort((a,b)=>(d.get(a.node)??99)-(d.get(b.node)??99))[0];
-      if(w&&send(w,g,'idle')){const k=idle.indexOf(w);if(k>=0)idle.splice(k,1);}
-    }
-  }
-  if(researchers<(G.turn>=12?DF.research:1)&&G.turn>=DF.resAt){const t=aiNextTech(p);const w=t&&(idle.shift()||null);if(w)send(w,p.core,'research',null,t);}
-  for(const {n,s} of unfinished){while(idle.length&&buildersOn(s.uid)<s.work){if(!send(idle.shift(),n.id,'build',s.uid))break;}}
-  for(const n of G.nodes){if(n.owner!==pid)continue;for(const s of n.stations)if(s.state==='destroyed'&&idle.length&&!ws.some(w=>w.ref===s.uid||(w.then&&w.then.ref===s.uid)))send(idle.shift(),n.id,'fix',s.uid);}
-  // the economy comes first: every resource that is running low gets a miner before anyone goes claiming
-  for(const r of ['iron','copper','silicon','xeno']){
-    if(p.res[r]>=15||miningOf(r)||!idle.length)continue;
-    if(r==='xeno'&&p.res.xeno>=6)continue;
-    let pick=null;
-    for(const w of idle){const d=distMap(w.node,K);for(const [id,dd] of d){const n=G.nodes[id];if(n.owner===pid&&n.res===r&&conn.has(id)&&!minedHere(id)&&!targeted.has(id)&&!warFleetsAt(pid,id).length&&(!pick||dd<pick.dd))pick={w,id,dd};}}
-    // none of ours: claim the nearest free one of that kind
-    if(!pick)for(const w of idle){const d=distMap(w.node,K);for(const [id,dd] of d){const n=G.nodes[id];if(n.owner==null&&n.res===r&&!targeted.has(id)&&!warFleetsAt(pid,id).length&&!dangerW.has(id)&&(!pick||dd<pick.dd))pick={w,id,dd,claim:true};}}
-    if(pick&&send(pick.w,pick.id,pick.claim?'claim':'mine')){idle.splice(idle.indexOf(pick.w),1);targeted.add(pick.id);}
-  }
-  for(const w of idle){
-    if(rnd()<DF.idle)continue;
-    const d=distMap(w.node,K);
-    let best=null,bd=Infinity,task=null;
-    for(const [id,dd] of distMap(w.node,K)){
-      const n=G.nodes[id];
-      if(n.owner!=null&&isFoe(pid,n.owner)&&(n.type==='res'||n.type==='empty'||n.type==='captured'||n.type==='planet')&&!liveTurrets(n).length&&G.fleets.some(f=>f.node===id&&f.owner===pid&&DR[f.cls].dmg>0)&&!warFleetsAt(pid,id).length&&dd<bd){best=id;bd=dd;task='claim';}
-      // a fallen core is a prize: claim it before anyone else does
-      if(n.type==='deadcore'&&!warFleetsAt(pid,id).length&&!targeted.has(id)&&dd-6<bd){best=id;bd=dd-6;task='claim';}
-    }
-    if(best==null)for(const [id,dd] of d){
-      const n=G.nodes[id];
-      if(!n.res&&n.owner==null&&n.planet==null&&n.type==='empty'&&!targeted.has(id)&&!warFleetsAt(pid,id).length&&n.nbr.some(x=>conn.has(x))&&n.nbr.some(x=>G.nodes[x].res&&G.nodes[x].owner==null)&&dd+3<bd){best=id;bd=dd+3;task='claim';continue;}
-      if(!n.res||targeted.has(id)||warFleetsAt(pid,id).length)continue;
-      const full=resTotal(p)>=resCap(pid);
-      const dw=dd+(full?6:p.res[n.res]<12?-4:p.res[n.res]<25?-1.5:0);
-      if(n.owner===pid&&!minedHere(id)&&(conn.has(id)||clusterOf(pid,id).some(x=>storeCap(x)>storeHeld(x)))&&dw<bd){best=id;bd=dw;task='mine';}
-      else if(n.owner==null){const link=n.nbr.some(x=>conn.has(x))?0:n.nbr.some(x=>G.nodes[x].owner===pid)?2:6;if(dw+.5+link<bd){best=id;bd=dw+.5+link;task='claim';}}
-    }
-    const guarded=id=>{const m=G.nodes[id];return m.owner!=null&&m.owner!==pid&&liveTurrets(m).length>0;};
-    if(best==null&&rnd()<.5)for(const [id,dd] of d){if(!p.explored.has(id)&&!targeted.has(id)&&!guarded(id)&&dd<bd){best=id;bd=dd;task='idle';}}
-    if(best!=null)send(w,best,task);
-  }
+  // nobody is out claiming though there is land worth having: send one miner; and one miner a turn moves to a scarcer resource
+  if(!idle.length&&D.slack<rnd()&&claiming()<crew&&miners()>enough){const w=pull();if(w&&gap(N[w.node].res)<12){const c=claimFor(w);if(c!=null&&wv.get(c)-dist(w,c)*step>1)go(w,c,'claim');}}
+  else{const r=RES.filter(r=>r!=='xeno'||T.mix.siege||p.res.xeno<4).sort((a,b)=>urge(b,minersOf(b))-urge(a,minersOf(a)))[0],w=ws.filter(w=>w.task==='mine'&&!w.path.length&&!N[w.node].center&&w.fled!==G.turn&&N[w.node].res!==r).sort((a,b)=>urge(N[a.node].res,minersOf(N[a.node].res)-1)-urge(N[b.node].res,minersOf(N[b.node].res)-1)||a.id-b.id)[0];
+    if(r&&w&&urge(r,minersOf(r))>2*urge(N[w.node].res,minersOf(N[w.node].res)-1)){let b=null,bd=7;for(const [id,d] of dm(w.node))if(d<bd&&mineable(id,r)&&(N[id].owner===pid?conn.has(id):N[id].owner==null&&N[id].nbr.some(x=>conn.has(x)))){bd=d;b=id;}
+      if(b!=null)go(w,b,N[b].owner===pid?'mine':'claim');}}
+}
+/* What to research next: the basics, then whatever the tactic and the map call for */
+function aiTech(p,X){
+  const {D,M,T,income,centres,cores}=X,pid=p.id,V=X.V,l=['barrack'],seen=X.main!=null?M.seen[X.main]||{}:{};
+  const planet=(G.planets||[]).some(pl=>V.has(pl.center)&&(G.nodes[pl.center].owner===pid||G.nodes[pl.center].owner==null)&&X.home(pl.center)<10);
+  const net=energyProd(pid)-energyUse(pid);if(net<4.5)l.push('generator');if(D.trade)l.push('trade');if(X.near.length)l.push('turret');l.push('generator');
+  if(planet&&D.bore)l.push('planetmove','borehole');
+  if((T.mix.siege||centres.length&&!centres[0].stations.length)&&!income('xeno')&&p.res.xeno<1&&D.trade)l.push('trade','xtrade');
+  if(T.mix.repair||X.armyN>=9)l.push('utility');
+  l.push('turret','drills','fleet10','trade','planetmove');
+  if(D.special){if((seen.repair||0)>=2)l.push('xray','antiheal');if((seen.siege||0)>=3)l.push('chain','motion');if(centres.length)l.push('rovers');}
+  l.push('thrusters','chain','utility','borehole','barrier','deepscan','upgradest','rates','xray','radio','estorage','xtrade','motion','rovers','antiheal','death');
+  if(!D.special)l.splice(12);
+  return l.find(t=>techOpen(p,TECH[t])&&researchersOn(pid,t)<techLeft(p,t))||null;
 }
 
 /* ---------- player orders ---------- */
@@ -4876,7 +5003,7 @@ function showMenu(view){
       <div class="field"><div class="lab">${L('Game mode','Режим игры')}</div><span class="seg">${seg('s-mode','warfare',setupOpts.mode!=='conquest',L('Warfare','Сражение'))}${seg('s-mode','conquest',setupOpts.mode==='conquest',L('Conquest','Завоевание'))}</span><p class="sub" style="margin:0">${setupOpts.mode==='conquest'?L(`Dwarf planets join the belt. Mine starium at their centres: the first to ${GOLD_WIN} wins, or be the last one left.`,`В поясе появляются карликовые планеты. Добывайте стариум в их центрах: побеждает первый, кто наберёт ${GOLD_WIN}, или последний выживший.`):L('Be the last one left in the belt. Dwarf planets give starium: 100 of it builds a leviathan.','Останьтесь последним в поясе. Карликовые планеты дают стариум: за 100 можно построить левиафана.')}</p></div>
       <div class="field"><div class="lab"><label for="perR">${L('Map size','Размер карты')}</label><span><b id="perV">${setupOpts.per}</b> ${L('asteroids per player','астероидов на игрока')}</span></div><input type="range" id="perR" min="10" max="30" value="${setupOpts.per}"></div>
       <div class="field"><div class="lab">${L('Rival AIs','ИИ-соперники')}</div><span class="seg">${[1,2,3,4,5].map(v=>seg('s-bots',v,setupOpts.bots===v,v)).join('')}</span></div>
-      <div class="field"><div class="lab">${L('Difficulty','Сложность')}</div><span class="seg">${[['easy','Easy','Лёгкая'],['normal','Normal','Обычная'],['hard','Hard','Сложная']].map(([v,e,r])=>seg('s-diff',v,setupOpts.diff===v,L(e,r))).join('')}</span></div>
+      <div class="field"><div class="lab">${L('Difficulty','Сложность')}</div><span class="seg">${[['easy','Easy','Лёгкая'],['normal','Normal','Обычная'],['hard','Hard','Сложная']].map(([v,e,r])=>seg('s-diff',v,setupOpts.diff===v,L(e,r))).join('')}</span><p class="sub" style="margin:0">${{easy:L('Slow and small. It leaves your core alone until turn 100.','Медленный и слабый. Не трогает ваше ядро до 100-го хода.'),normal:L('Plans its attacks and picks drones against yours. Goes for cores from turn 28.','Планирует атаки и подбирает дронов против ваших. Нападает на ядра с 28-го хода.'),hard:L('Expands fast and attacks as soon as it expects to win.','Быстро расширяется и нападает, как только рассчитывает победить.')}[setupOpts.diff]}</p></div>
       <div class="field"><div class="lab">${L('Turn timer','Таймер хода')}</div><span class="seg">${[[30,L('30 s','30 с')],[45,L('45 s','45 с')],[60,L('60 s','60 с')],[0,L('No timer','Без таймера')]].map(([v,l])=>seg('s-timer',v,setupOpts.timer===v,l)).join('')}</span></div>
       <div class="opts"><button class="btn" type="button" data-a="m-main">${L('Back','Назад')}</button><button class="btn primary" type="button" data-a="s-go">${L('Start match','Начать матч')}</button></div></div>`;
   }else if(view==='settings'&&setTab==='keys'&&!touchOnly()){
@@ -4930,6 +5057,7 @@ function wikiIcon(k){if(wikiImgs[k])return wikiImgs[k];const cv=document.createE
   return wikiImgs[k]=cv.toDataURL();}
 const wikiName=k=>k.startsWith('t:')?sN(k.slice(2)):k==='worker'?L('Worker','Рабочий'):k==='core'?L('Core','Ядро'):dN(k);
 const WIKI_RULES=[
+ ['Computer players','Компьютерные игроки','They follow the same rules as people: no extra resources, and they only know what they have seen. They choose an army to beat the one they saw, count a battle before starting it, and gather squadrons before a big attack. Easy is slow, takes no land from you before turn 45 and attacks no core before turn 100. Normal waits until turn 14 and turn 28. Hard never waits.','Они играют по тем же правилам, что и люди: без лишних ресурсов, и знают только то, что видели. Они подбирают армию против той, которую увидели, просчитывают бой до его начала и собирают эскадрильи перед большой атакой. Лёгкий ИИ медлителен, не захватывает ваши клетки до 45-го хода и не нападает на ядра до 100-го. Обычный ждёт до 14-го и 28-го хода. Сложный не ждёт никогда.'],
  ['Catapult targets','Цели катапульт','A volley hits enemy turrets first. With no turrets left it hits drones in damage order; with no drones, it kills workers (one per shot); only then does it hit a core. A powered electric barrier soaks 10 of every volley. Any enemy spy on the target tile is destroyed. Upgraded catapults use half the iron.','Залп сначала бьёт по вражеским турелям. Нет турелей — по дронам в порядке урона; нет дронов — убивает рабочих (по одному на выстрел); и только потом бьёт по ядру. Включённый электробарьер поглощает 10 урона каждого залпа. Вражеский шпион на клетке уничтожается. Улучшенные катапульты тратят вдвое меньше железа.'],
  ['Engineers in and out of battle','Инженеры в бою и вне боя','Outside battle, each engineer repairs 0.5 health on every drone and every turret of yours on its tile, every turn. In a battle, each engineer gives 1 health per battle to your front drones that need it; whatever isn\'t needed in one round is kept for the next rounds. Upgraded engineers rebuild a destroyed station: 6 of them in 1 turn, 5 in 2 turns, down to 1 in 6 turns.','Вне боя каждый инженер каждый ход чинит 0,5 здоровья каждому вашему дрону и каждой турели на своей клетке. В бою каждый инженер даёт 1 здоровья за бой передним дронам, которым оно нужно; то, что не понадобилось в одном раунде, остаётся на следующие. Улучшенные инженеры восстанавливают разрушенную станцию: 6 инженеров за 1 ход, 5 — за 2, и так до 1 — за 6 ходов.'],
  ['The death turret and cores','Турель смерти и ядра','A shot wipes out every drone, worker and turret on the tile, empties its storage and breaks its other stations, but a core only drops to 10 health: it never dies in one shot. Each shot costs 5 energy and 10 crystals, then the turret recharges for 5 turns.','Выстрел уничтожает всех дронов, рабочих и турели на клетке, опустошает склад и ломает остальные станции, но ядро только опускается до 10 здоровья: одним выстрелом его не уничтожить. Выстрел стоит 5 энергии и 10 кристаллов, потом турель перезаряжается 5 ходов.'],
