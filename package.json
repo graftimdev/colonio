@@ -14,5 +14,8 @@
   "dependencies": {
     "firebase-admin": "^12.7.0",
     "ws": "^8.22.1"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
   }
 }

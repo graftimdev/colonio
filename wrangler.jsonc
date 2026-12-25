@@ -1,0 +1,13 @@
+// Tells Cloudflare how to run Colonio. "name" must be the same as the Worker's name in the Cloudflare dashboard.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "colonio",
+  "main": "cloudflare/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // the game's page, music and icons are served by Cloudflare directly (free); only these paths run our code
+  "assets": { "directory": "./client", "binding": "ASSETS", "run_worker_first": ["/api/*", "/ws", "/__/*", "/health"] },
+  "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub"] }],
+  "observability": { "enabled": true }
+}

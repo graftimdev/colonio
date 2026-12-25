@@ -17,3 +17,9 @@
 - They still never use up a building spot: when a 4th building is added, the leviathan or charger moves out to the extra 5th spot and the new building takes its place.
 - Your leviathan, finished or still being built, never shares a tile with your own drones or your settled charger: a charger can't settle where your leviathan is being built, and a leviathan can't be started on your settled charger's tile. A peace partner's drones and chargers don't count.
 - **Settings → Wiki** has a new entry, "Building spots".
+
+## Added after the first upload
+
+- **New buttons and tabs, "hull plates":** cut-metal plates with a strip of paint in your own player colour. Point at one and the paint fills it. Resign, Quit and Destroy carry hazard stripes, End turn is an arrow, and tabs stand on the painted edge of the panel.
+- **New title font** that has Russian letters, so Russian menus no longer fall back to a plain system font.
+- **Colonio has an icon** in the browser tab and on a phone's home screen.

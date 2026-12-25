@@ -6,3 +6,6 @@ private/
 .claude/
 # old files kept on this PC only
 leftovers/
+# Cloudflare local test files
+.wrangler/
+.dev.vars
