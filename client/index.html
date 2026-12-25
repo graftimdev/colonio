@@ -4560,7 +4560,7 @@ setInterval(()=>{const now=performance.now(),dt=(now-last)/1000;last=now;if(!G||
 // The server only relays orders between players; every screen runs the match itself (see applyCmd).
 // Where the server lives: ?server=wss://... in the page address wins; a page served by the game server itself
 // (your PC, or the hosting service) talks to that same address; anything else (itch.io) uses DEFAULT_SERVER.
-const DEFAULT_SERVER='wss://colonio-server.onrender.com';
+const DEFAULT_SERVER='wss://colonio.graftimdev.workers.dev';
 const SERVER_URL=(()=>{
   try{const q=new URLSearchParams(location.search).get('server');if(q)return q;}catch(e){}
   const h=location.hostname||'';
