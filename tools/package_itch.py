@@ -22,6 +22,6 @@ os.makedirs(DIST, exist_ok=True)
 out = os.path.join(DIST, 'colonio-itch.zip')
 with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
     z.writestr('index.html', html)
-    for f in ('astrosong.mp3', 'gamesong.mp3'):
+    for f in ('astrosong.mp3', 'battle1.mp3', 'battle2.mp3', 'treesong.mp3', 'icon.png', 'apple-icon.png'):
         z.write(os.path.join(CLIENT, f), f)
 print(f'Wrote {out} ({os.path.getsize(out) / 1e6:.1f} MB), players will connect to {server}')
