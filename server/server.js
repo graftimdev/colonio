@@ -79,6 +79,8 @@ const server = http.createServer((req, res) => {
     up.on('error', () => { if (!res.headersSent) res.writeHead(502); res.end(); });
     return req.pipe(up);
   }
+  // after the move to Cloudflare: set MOVED_TO on Render to the new address, and every visitor is sent there
+  if (/^https:\/\//.test(process.env.MOVED_TO || '')) { res.writeHead(302, { location: process.env.MOVED_TO }); return res.end(); }
   const file = path.normalize(path.join(CLIENT_DIR, url === '/' ? 'index.html' : url));
   if (!file.startsWith(CLIENT_DIR + path.sep)) { res.writeHead(403); return res.end(); }
   fs.stat(file, (err, st) => {
