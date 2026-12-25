@@ -492,7 +492,7 @@ const tN=t=>L(TECH[t].n,TECH[t].r),tD=t=>L(TECH[t].d,TECH[t].rd),tBr=t=>L(TECH[t
 const rN=r=>L(RINFO[r].n,RINFO[r].r);
 const plName=pl=>L(pl.name,pl.r);
 // the player's profile: username, picture and Elo (stored on this device)
-const GAME_VERSION='ver. 0.2.5';
+const GAME_VERSION='ver. 0.2.6';
 // games: online games played (Elo is shown after the first); uid: the signed-in account, if any
 const profile={name:'Player',pic:'',elo:1000,games:0,uid:null};
 try{Object.assign(profile,JSON.parse(localStorage.getItem('jopium-profile')||'{}'));}catch(e){}
@@ -1546,7 +1546,7 @@ function fireDeathTurrets(){
     const spyK=G.fleets.filter(f=>f.node===t.id&&f.cls==='spy'&&isFoe(f.owner,n.owner)).reduce((a,f)=>a+f.count,0);
     const spyOwners=G.fleets.filter(f=>f.node===t.id&&f.cls==='spy').map(f=>f.owner);
     G.fleets=G.fleets.filter(f=>f.node!==t.id);G.workers=G.workers.filter(w=>w.node!==t.id);
-    t.stations=t.stations.filter(x=>!isTurret(x.type));
+    t.stations=t.stations.filter(x=>!isTurret(x.type));dropLevi(t);
     t.stations.forEach(x=>{x.state='destroyed';x.queue=[];x.hangar=emptyHangar();x.aim=null;});
     t.store={};t.estore=0;
     if(t.type==='core'&&t.coreHp>10)t.coreHp=10;
@@ -1557,7 +1557,9 @@ function fireDeathTurrets(){
 }
 // a core at 0 health: its owner is out, their territory goes neutral with every station destroyed,
 // and the core waits for a worker to claim it, holding the loser's resources
-function wreckStations(n){n.stations.forEach(s=>{s.state='destroyed';s.queue=[];s.hangar=emptyHangar();s.aim=null;s.charge=0;});}
+// a leviathan still being built leaves nothing behind: it is a drone, so it can't lie there destroyed or be repaired
+const dropLevi=n=>{n.stations=n.stations.filter(s=>s.type!=='levi');};
+function wreckStations(n){dropLevi(n);n.stations.forEach(s=>{s.state='destroyed';s.queue=[];s.hangar=emptyHangar();s.aim=null;s.charge=0;});}
 function coreFall(c){
   const pid=c.coreOf,p=P(pid);if(!p.alive)return;p.alive=false;
   if(!REPLAY)(G.coreFx=G.coreFx||[]).push({node:c.id,color:p.color});
@@ -1690,19 +1692,19 @@ function resolve(){
       const was=lc(nodeName(n));
       n.type='captured';n.owner=w.owner;n.store={...loot};n.vault=null;n.cut=1;n.fresh=true;
       log(L(`${w.name} captured the ${was} for ${w.owner===ME?'you':pShort(P(w.owner))}. Its ${total} stored resources move into ${w.owner===ME?'your':pShort(P(w.owner))+"'s"} supply as soon as it is linked to the network, and it adds 60 storage space.`,`${w.name} захватил ${was} для ${w.owner===ME?'вас':pShort(P(w.owner))}. Его ${total} ресурсов поступят в запасы, как только оно будет подключено к сети, а хранилище вырастет на 60.`),w.owner===ME?'good':'battle',n.id,G.players.map(q=>q.id));
-      G.flash.add(n.id);continue;
+      G.flash.add(n.id);hitPulse(n.id,[],[],'claim');continue;
     }
     if(n.owner!=null){
       if(liveTurrets(n).length){log(L(`${w.name} could not claim ${lc(nodeName(n))}: turrets are still standing.`,`${w.name} не смог захватить ${lc(nodeName(n))}: там ещё стоят турели.`),'warn',n.id,[w.owner]);continue;}
       const prev=n.owner;
       // an asteroid can't be captured while one of its owner's workers is on it
       if(G.workers.some(x=>x.node===n.id&&x.owner===prev)){w.task='claim';log(L(`${w.name} could not claim ${lc(nodeName(n))}: ${prev===ME?'your':pShort(P(prev))+"'s"} worker is on it.`,`${w.name} не может захватить ${lc(nodeName(n))}: там рабочий ${prev===ME?'ваш':'игрока '+pShort(P(prev))}.`),'warn',n.id,[w.owner,prev]);continue;}
-      n.stations.forEach(s=>{s.state='destroyed';s.queue=[];s.hangar=emptyHangar();s.aim=null;});
+      dropLevi(n);n.stations.forEach(s=>{s.state='destroyed';s.queue=[];s.hangar=emptyHangar();s.aim=null;});
       n.store={};n.estore=0;n.owner=w.owner;n.cut=0;
       log(L(`${pShort(P(w.owner))} captured ${lc(nodeName(n))} from ${pShort(P(prev))}${n.stations.length?`; ${plural(n.stations.length,'station')} destroyed`:''}.`,`${pShort(P(w.owner))} захватил ${lc(nodeName(n))} у ${pShort(P(prev))}${n.stations.length?`; станций разрушено: ${n.stations.length}`:''}.`),'battle',n.id,[w.owner,prev]);
-      G.flash.add(n.id);
+      G.flash.add(n.id);hitPulse(n.id,[],[],'claim');
     }else{
-      n.owner=w.owner;n.cut=0;
+      n.owner=w.owner;n.cut=0;hitPulse(n.id,[],[],'claim');
       log(L(`${w.name} settled ${lc(nodeName(n))}${w.owner===ME?"":" for "+pShort(P(w.owner))}.`,`${w.name} занял ${lc(nodeName(n))}${w.owner===ME?"":" для "+pShort(P(w.owner))}.`),w.owner===ME?'good':'info',n.id,[w.owner]);
     }
   }
@@ -2134,11 +2136,6 @@ function aiThink(p){
   for(const n of own)for(const s of live(n,'rbarracks')){
     const has3=(stock.tank||0)+(stock.stomper||0);if(s.queue.length||has3>=5||net<1||rnd()<D.slack)continue;
     const c=(stock.tank||0)>=3&&!stock.ballista&&p.res.xeno>=3?'ballista':(stock.tank||0)>=4?'stomper':'tank';if(cmd({t:'queue',s:s.uid,c}))stock[c]=(stock[c]||0)+1;}
-  for(const n of own)for(const s of n.stations)if(s.state==='done'&&dockKinds(s).length)for(const c of CLS)if(s.hangar[c].some(d=>!d.upg)){
-    // upgrade first when it can afford to, otherwise out they go
-    if(s.type==='upgrade'&&s.hangar[c].some(d=>!d.up&&!d.upg)&&cmd({t:'upgrade',s:s.uid,c}))continue;
-    cmd({t:'launch',s:s.uid,c,i:-1});}
-  for(const f of mine())if(f.cls==='charger'&&f.settled){for(const c of new Set((f.dock||[]).map(d=>d.c)))cmd({t:'launch',ch:f.id,c,i:-1});}
   // spare wealth goes into upgrades: siege drones first (they switch barriers off), then the rest
   if(D.upgrade&&rich>62)for(const n of own)for(const s of live(n,'upgrade')){const f=mine().filter(f=>f.node===n.id&&dU(f.cls)&&upN(f)<f.count&&dockKinds(s).includes(f.cls)).sort((a,b)=>(b.cls==='siege')-(a.cls==='siege')||AI_VAL[b.cls]-AI_VAL[a.cls])[0];
     if(f&&canPayAt(pid,n.id,DR[f.cls].cost)&&!stationBusy(s)&&cmd({t:'dockone',f:f.id,s:s.uid}))cmd({t:'upgrade',s:s.uid,c:f.cls});}
@@ -2149,6 +2146,12 @@ function aiThink(p){
 
   aiWar(p,{D,M,V,space,foeAt:fAt,foeWk,hot,guns,biting,home,cores,main,seenF,near,T,dHome});
   aiWork(p,{D,M,V,foeAt:fAt,foeWk,hot,guns,biting,home,cores,main,near,armyN,building,need,trip,income,centres,T,seenF});
+  // launching comes last: new drones stand on their tile for a turn, where everyone can see them, before they fly anywhere
+  for(const n of own)for(const s of n.stations)if(s.state==='done'&&dockKinds(s).length)for(const c of CLS)if(s.hangar[c].some(d=>!d.upg)){
+    // upgrade first when it can afford to, otherwise out they go
+    if(s.type==='upgrade'&&s.hangar[c].some(d=>!d.up&&!d.upg)&&cmd({t:'upgrade',s:s.uid,c}))continue;
+    cmd({t:'launch',s:s.uid,c,i:-1});}
+  for(const f of mine())if(f.cls==='charger'&&f.settled){for(const c of new Set((f.dock||[]).map(d=>d.c)))cmd({t:'launch',ch:f.id,c,i:-1});}
 }
 /* War: hold home, then the best attacks it expects to win, then everyone else gathers at the rally tile */
 function aiWar(p,X){
@@ -2983,7 +2986,10 @@ function cloud(ids,color,fillA,rimA,rw=1.6,grow=0){
   const path=(c,rr)=>{c.beginPath();for(const id of ids){const n=G.nodes[id];const [x,y]=toScreen(n.x,n.y);c.moveTo(x*DPR+rr,y*DPR);c.arc(x*DPR,y*DPR,rr,0,Math.PI*2);}};
   clx.setTransform(1,0,0,1,0,0);clx.clearRect(0,0,cl.width,cl.height);clx.fillStyle=color;path(clx,r);clx.fill();
   rimx.setTransform(1,0,0,1,0,0);rimx.globalCompositeOperation='source-over';rimx.clearRect(0,0,rim.width,rim.height);rimx.fillStyle=color;path(rimx,r);rimx.fill();
-  rimx.globalCompositeOperation='destination-out';path(rimx,r-rw*DPR);rimx.fill();rimx.globalCompositeOperation='source-over';
+  rimx.globalCompositeOperation='destination-out';path(rimx,r-rw*DPR);rimx.fill();
+  // where three tiles meet, the shrunken circles leave a speck of rim: wipe it
+  const S=new Set(ids),q=(rw+3)*DPR;rimx.beginPath();for(const id of ids){const n=G.nodes[id];for(const a of n.nbr)if(a>id&&S.has(a))for(const b of G.nodes[a].nbr)if(b>a&&S.has(b)&&n.nbr.includes(b)){const A=G.nodes[a],B=G.nodes[b],[x,y]=toScreen((n.x+A.x+B.x)/3,(n.y+A.y+B.y)/3);rimx.moveTo(x*DPR+q,y*DPR);rimx.arc(x*DPR,y*DPR,q,0,Math.PI*2);}}rimx.fill();
+  rimx.globalCompositeOperation='source-over';
   const T=cloudTo||ctx;T.setTransform(1,0,0,1,0,0);T.globalAlpha=fillA;T.drawImage(cl,0,0);T.globalAlpha=rimA;T.drawImage(rim,0,0);T.globalAlpha=1;T.setTransform(DPR,0,0,DPR,0,0);
 }
 function unitVisible(u,V){
@@ -3065,6 +3071,7 @@ function draw(now){
   ctx.setLineDash([]);
   if(G.hoverPath&&G.moveMode){const src=G.moveMode.from;let [x,y]=toScreen(G.nodes[src].x,G.nodes[src].y);ctx.strokeStyle=G.moveMode.mode==='move'?'#4da3ff':'#ff5d6c';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(x,y);for(const id of G.hoverPath){[x,y]=toScreen(G.nodes[id].x,G.nodes[id].y);ctx.lineTo(x,y);}ctx.stroke();}
   const sz=Math.max(.55,Math.min(1.4,z));
+  const wsz=Math.max(sz*.42,.42); // workers never shrink below a readable size
   const selU=G.moveMode&&G.moveMode.mode==='move'?G.moveMode.u:null;
   for(const id of V){
     const gh=ghostOn(id,el),n=gh&&G.ghost.nodes.get(id)||G.nodes[id];const [x,y]=toScreen(n.x,n.y);
@@ -3102,7 +3109,7 @@ function draw(now){
     G.workers.filter(w=>w.node===id&&!moving(w)).forEach(w=>{
       const [ox,oy]=unitSlot(w,V);w.lastSlot=[ox,oy];
       if(moveChosen(w))chosenPulse(x+ox*sz,y+oy*sz,9*sz);
-      drawWorker(ctx,w,x+ox*sz,y+oy*sz,sz*.42,w.owner===ME&&workerBusy(w),false);
+      drawWorker(ctx,w,x+ox*sz,y+oy*sz,wsz,w.owner===ME&&workerBusy(w),false);
     });
     G.fleets.filter(f=>f.node===id&&f.cls==='charger'&&f.settled&&!moving(f)&&unitVisible(f,V)).forEach(f=>{const [cx,cy]=slotXY(f.slot??4),sx=x+cx*z,sy=y+cy*z;drawSettledCharger(f,sx,sy,sz);G.hits.push({x:sx,y:sy,r:13*sz,kind:'fleet',u:f,bx:sx,by:sy});});
     G.fleets.filter(f=>f.node===id&&!(f.cls==='charger'&&f.settled)&&!moving(f)&&!(boomOf(f)&&!gh)&&unitVisible(f,V)).forEach(f=>{const [ox,oy]=unitSlot(f,V);f.lastSlot=[ox,oy];const fx=x+ox*sz+f.dx*z,fy=y+oy*sz+f.dy*z;drawFleet(f,fx,fy,sz,selU===f,f.owner===ME&&fleetBusy(f));G.hits.push({x:fx,y:fy,r:fleetR(f)*1.5*sz,kind:'fleet',u:f,bx:fx-f.dx*z,by:fy-f.dy*z});});
@@ -3116,7 +3123,7 @@ function draw(now){
   // tile switches to the real state once its own animation is over
   const glideSet=(ghostMode)=>{const RF=G.fleets,RW=G.workers;if(ghostMode){G.fleets=G.ghost.fleets;G.workers=G.ghost.workers;}
     const pick=u=>{const dest=u.node;return ghostMode?(el<MOVE_FX||ghostOn(dest,el)):!(G.anim&&G.ghost&&ghostOn(dest,el));};
-    for(const w of G.workers)if(moving(w)&&pick(w)&&unitVisible(w,V)){const [x,y]=glide(w,ap);drawWorker(ctx,w,x,y,sz*.42,false,false);}
+    for(const w of G.workers)if(moving(w)&&pick(w)&&unitVisible(w,V)){const [x,y]=glide(w,ap);drawWorker(ctx,w,x,y,wsz,false,false);}
     G.fleets.filter(f=>moving(f)&&pick(f)&&!(boomOf(f)&&!ghostMode)&&unitVisible(f,V)).forEach(f=>{const [x,y]=glide(f,ap);drawFleet(f,x,y,sz,false,false);});
     G.fleets=RF;G.workers=RW;};
   if(G.anim&&G.ghost){glideSet(true);if(el>=MOVE_FX)glideSet(false);}else glideSet(false);
@@ -3185,7 +3192,7 @@ function draw(now){
       if(!V.has(pu.node))continue;
       const n=G.nodes[pu.node],[x,y]=toScreen(n.x,n.y);
       const won=pu.att.includes(ME)&&pu.win.length===1&&pu.win[0]===ME,col=pu.kind==='gift'?'255,216,77':won?'77,163,255':'255,93,108';
-      {const e=t/700;if(e>=0&&e<=1){ctx.beginPath();ctx.arc(x,y,27*sz*(.92+.22*e),0,Math.PI*2);ctx.strokeStyle=`rgba(${col},${.85*(1-e)})`;ctx.lineWidth=2;ctx.stroke();}}
+      {const e=t/700;if(e>=0&&e<=1){ctx.beginPath();ctx.arc(x,y,27*sz*(.92+.22*e),0,Math.PI*2);ctx.strokeStyle=pu.kind==='claim'?hexa(n.owner!=null?P(n.owner).color:'#8190ab',.95*(1-e)):`rgba(${col},${.85*(1-e)})`;ctx.lineWidth=pu.kind==='claim'?3:2;ctx.stroke();}}
     }
   }
   // fog
@@ -4152,6 +4159,7 @@ function nodeMenu(n){
   else if(n.type==='empty')h+=P0(L('No resources. Room for 4 stations.','Ресурсов нет. Место для 4 станций.'));
   else if(n.planet!=null)h+=P0((n.center?L(`Planet centre: the owner's worker mines ${STARGOLD} 1 starium per turn, 5 with a borehole. One miner at a time.`,`Центр планеты: рабочий владельца добывает ${STARGOLD} 1 стариум за ход, 5 со скважиной. Добывать может только один рабочий.`):L('Planet section: room for 4 stations. Rovers can move here.','Участок планеты: место для 4 станций. Сюда могут ездить роверы.'))+' '+L('War drones fight at full strength on planets, but use twice the energy there.','На планетах боевые дроны сражаются в полную силу, но тратят вдвое больше энергии.'));
   if(n.owner===ME&&!G.conn[ME].has(n.id)){const w=walletAt(ME,n.id);const e=clusterOf(ME,n.id).reduce((a,x)=>a+x.estore+5*live(x,'generator').length,0);h+=P0(`${L('This cluster runs on its own supplies:','Это скопление живёт на своих запасах:')} ${RES.map(r=>`${rb(r)}${w[r]}`).join(' ')} · ${BOLT}${e}`);}
+  {const g=(G.gifts||[]).find(g=>g.node===n.id);if(g){const left=5-(G.turn-g.t);h+=P0(L(`Supply drop: ${g.up?'an upgraded':'a'} ${dN(g.cls).toLowerCase()} and 2 of each resource for whoever gets a worker or squadron here first. It is dropped for the weakest player and disappears in ${plural(left,'turn')}.`,`Припасы: ${dN(g.cls).toLowerCase()}${g.up?' (улучшенный)':''} и по 2 каждого ресурса тому, чей рабочий или эскадрилья доберётся сюда первым. Их сбрасывают самому слабому игроку, исчезнут через ${cnt(left,'turn')}.`));}}
   h+=`</div>`;
   // an unclaimed tile you can see: send any worker there
   if(n.owner!==ME&&p.alive&&!G.workers.some(w=>w.owner===ME&&w.node===n.id))h+=moveToHtml(n);
@@ -4707,7 +4715,7 @@ let LOBBY=null,LOBBIES=null,netError='';
    The claude.ai copy can't reach Firebase, so it stays a guest-only test version. */
 const FB_CONFIG={apiKey:"AIzaSyDdiasH4cwsumx0QYhqMRRnd_ICjzkuPzI",authDomain:/^(localhost|127\.|\[)/.test(SERVER_HOST)||!SERVER_HOST?"jopium-243b1.firebaseapp.com":SERVER_HOST,projectId:"jopium-243b1",storageBucket:"jopium-243b1.firebasestorage.app",messagingSenderId:"379443429897",appId:"1:379443429897:web:0891ab92bcf64848672ed8"};
 const FB_V='10.12.2';
-const GUEST_ONLY=/[?&]guest=1/.test(location.search)||location.protocol==='file:'||/(^|\.)claude\.ai$|claudeusercontent\.com$|claude\.site$|anthropic\.com$/.test(location.hostname||'');
+const GUEST_ONLY=/[?&]guest=1/.test(location.search)||!/^https?:$/.test(location.protocol)||/(^|\.)claude\.ai$|claudeusercontent\.com$|claude\.site$|anthropic\.com$/.test(location.hostname||'');
 const NAME_OK=/^[A-Za-z0-9_]{3,16}$/;
 const Acc={
   state:GUEST_ONLY?'guest':'loading', // loading → out (needs sign-in) → in; or guest

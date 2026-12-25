@@ -20,6 +20,14 @@ The computer players in **Play vs AI** have been rebuilt. They also take over fo
 - Computer players get no extra resources and know only what they have seen. Before, their rovers could notice hidden units on their planet; that is gone.
 - **Settings → Wiki** has a new entry, "Computer players".
 
+## Fixes in 0.2.6
+- **Leviathans marked as destroyed:** a leviathan still being built vanishes when its tile is lost. Before, it stayed as "Leviathan [destroyed]" and could even be repaired into a fake that did nothing.
+- **Drones out of nowhere:** computer players' new drones now stand on their barrack for a turn before they fly off.
+- **Captures you could miss:** a captured tile flashes a ring in the new owner's colour, and workers stay readable when you zoom out.
+- **Yellow box:** tap a tile with a supply drop to read what it is and how long it stays.
+- No more stray blue specks where three tiles meet.
+- Opening the game file as a preview no longer gets stuck on the loading rocket: you play as a guest.
+
 ---
 
 # Что нового в Colonio 0.2.5 (Draft 15)
@@ -43,3 +51,11 @@ The computer players in **Play vs AI** have been rebuilt. They also take over fo
 ## Честная игра
 - Компьютерные игроки не получают лишних ресурсов и знают только то, что видели. Раньше их роверы замечали скрытых противников на своей планете; теперь нет.
 - В **Настройки → Вики** есть новая статья «Компьютерные игроки».
+
+## Исправления в 0.2.6
+- **Левиафаны с пометкой «разрушена»:** недостроенный левиафан исчезает, когда его клетка потеряна. Раньше он оставался как «[разрушена]», и его можно было «починить» в пустышку, которая ничего не делала.
+- **Дроны из ниоткуда:** новые дроны компьютерных игроков теперь ход стоят у казармы и только потом улетают.
+- **Незаметные захваты:** захваченная клетка вспыхивает кольцом цвета нового владельца, а рабочих видно и при отдалении.
+- **Жёлтая коробка:** нажмите на клетку с припасами, чтобы прочитать, что это и сколько они пролежат.
+- Больше нет лишних синих точек там, где сходятся три клетки.
+- Файл игры, открытый как предпросмотр, больше не застревает на ракете загрузки: вы играете как гость.

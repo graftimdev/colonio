@@ -7,7 +7,7 @@ Build up from a single core: claim asteroids, mine iron, copper, silicon and cry
 - **Warfare:** be the last core standing.
 - **Conquest:** be the first to mine 100 starium.
 
-Current version: **0.2.5 (Draft 15)**. See [Draft 15.md](Draft%2015.md) for everything new, and [Draft 14.md](Draft%2014.md) for the version before. **Settings → Wiki** explains the damage order and the rules that are hard to find.
+Current version: **0.2.6 (Draft 15)**. See [Draft 15.md](Draft%2015.md) for everything new, and [Draft 14.md](Draft%2014.md) for the version before. **Settings → Wiki** explains the damage order and the rules that are hard to find.
 
 ## Play
 
