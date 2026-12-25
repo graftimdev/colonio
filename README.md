@@ -11,11 +11,11 @@ Current version: **0.2.4 (Draft 14)**. See [Draft 14.md](Draft%2014.md) for ever
 
 ## Play
 
-- **Online and with an account:** the game's own site, `https://colonio-server.onrender.com`, or its itch.io page.
+- **Online and with an account:** the game's own site, `https://colonio.graftimdev.workers.dev`, or its itch.io page.
 - Sign in with Google the first time. Your nickname, picture and Elo are kept in your account, so they stay through every update and on every device.
 - New players start with a short tutorial. **Settings → Tutorials** has it and small lessons on trade, every war drone, the spy, engineer and charger, and three stations.
 - Your **Profile** shows nine achievements, earned in online matches (tap one to see what it asks for), and badges on your picture: Early bird for players from the early days, and Podium for reaching the top 3.
-- The free server sleeps when nobody is playing. The first visitor may wait about a minute for it to wake up.
+- The site opens straight away: the server no longer needs a minute to wake up.
 
 ## Modes
 
