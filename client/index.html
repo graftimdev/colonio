@@ -57,14 +57,17 @@ h2 .lnk{font:inherit;color:inherit;text-decoration:underline dotted;text-underli
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Colonio</title>
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="apple-icon.png">
+<meta name="theme-color" content="#060911">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oxanium:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oxanium:wght@500;700;800&family=Tektur:wght@500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* Layout: full-screen tactical map with a slim top bar, a dock of icon buttons on the right and modal sheets for every menu. Deliberately single dark theme (deep space). */
 :root{
   --bg:#060911; --panel:#0c1120; --panel2:#121a2d; --line:#223050; --fg:#dde6f5; --muted:#8190ab;
   --accent:#4da3ff; --warn:#ffb547; --bad:#ff5d6c; --good:#5fd38d; --volt:#ffd84d;
-  --f-display:'Oxanium','Segoe UI',system-ui,sans-serif;
+  --f-display:'Tektur','Segoe UI',system-ui,sans-serif;
   --f-body:'IBM Plex Sans','Segoe UI',system-ui,sans-serif;
   --f-mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
   color-scheme:dark;
@@ -82,7 +85,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 #hudarrow{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:-1px;width:28px;height:14px;border:1px solid var(--line);border-top:0;border-radius:0 0 8px 8px;background:rgba(12,17,32,.92);color:var(--muted);padding:0;cursor:pointer;z-index:1}#hudarrow:hover{color:var(--accent)}#hudarrow svg{width:10px;height:6px;display:block;margin:2px auto 0;transition:transform .25s}#top.open #hudarrow svg{transform:rotate(180deg)}
 .dot{position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:50%;background:var(--warn)}
 #bottombar{position:absolute;bottom:max(14px,env(safe-area-inset-bottom,0px));left:0;right:0;margin:0 auto;width:fit-content;display:flex;align-items:center;gap:10px;z-index:5}
-#empireBtn{width:44px;height:40px;padding:0;display:grid;place-items:center;background:rgba(18,26,45,.92);border-radius:10px}
+#empireBtn{width:44px;height:40px;padding:0;display:grid;place-items:center}
 #empireBtn svg{width:22px;height:22px}
 #timer{background:rgba(12,17,32,.85);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
 #alarm{position:fixed;inset:0;pointer-events:none;z-index:40;box-shadow:inset 0 0 80px 18px rgba(255,40,55,.6);opacity:0;transition:opacity .3s}
@@ -188,7 +191,7 @@ input[type=range]{accent-color:var(--accent);width:100%;min-width:0}
 @keyframes draw{to{stroke-dashoffset:0}}
 .cguide{stroke:#33426a;stroke-width:.16;stroke-dasharray:.5 1.1}
 .cprog{fill:none;stroke:#bcd4ff;stroke-width:.3;stroke-linecap:round}
-.blabel{fill:#56658c;font-size:2.1px;font-family:Oxanium,sans-serif;letter-spacing:.5px}
+.blabel{fill:#56658c;font-size:2.1px;font-family:Tektur,sans-serif;letter-spacing:.2px}
 /* barracks cards and pop-ups */
 .dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .dcard{display:flex;flex-direction:column;gap:6px;padding:9px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:8px}
@@ -209,11 +212,6 @@ input[type=range]{accent-color:var(--accent);width:100%;min-width:0}
 .logo{font:800 clamp(44px,12vw,72px)/1 var(--f-display)!important;letter-spacing:.22em!important;text-align:center;background:linear-gradient(180deg,#e9f1ff,#4da3ff);-webkit-background-clip:text;background-clip:text;color:transparent}
 .tag{text-align:center;font:500 12px var(--f-mono)!important;letter-spacing:.2em;text-transform:uppercase}
 .mbtns{display:flex;flex-direction:column;gap:10px}
-.mbtns .btn{padding:12px;font:700 14px var(--f-display);letter-spacing:.12em;text-transform:uppercase;border-color:var(--accent);background:rgba(18,26,45,.6)}
-.mbtns .btn.danger{border-color:var(--bad);color:#ffb3bb}
-.mbtns .btn{transition:background .18s,box-shadow .18s,color .18s}
-.mbtns .btn:hover:not(:disabled){background:rgba(77,163,255,.24);box-shadow:0 0 16px rgba(77,163,255,.5);color:#fff}
-.mbtns .btn.danger:hover{background:rgba(255,93,108,.2);box-shadow:0 0 16px rgba(255,93,108,.45);color:#fff}
 .mrow{display:flex;gap:10px}.mrow .btn{flex:1;min-width:0}
 #ver{position:fixed;right:10px;bottom:6px;font:500 10px var(--f-mono);color:rgba(129,144,171,.38);z-index:31;pointer-events:none;letter-spacing:.04em}
 .pchip{position:fixed;top:max(12px,env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));z-index:31;display:flex;flex-direction:column;align-items:center;gap:5px;background:rgba(12,17,32,.9);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
@@ -267,6 +265,74 @@ input.txt:focus{border-color:var(--accent);outline:none}
   #res .chip.muted{display:none}
   .sheet{padding:16px}
 }
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<style>
+/* Hull plates. Cut-metal buttons and tabs with a strip of paint in the player's colour (--team, set in renderTop) */
+:root{--team:#4da3ff;--ink:#07111d;--plate:#2b3340;--panel:#141920;--panel2:#1d242e;--line:#323d4d;--hull:polygon(0 0,calc(100% - 22px) 0,100% 22px,100% 100%,22px 100%,0 calc(100% - 22px));--cut:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,0 100%);scrollbar-color:#465367 transparent}
+.logo{font-family:Oxanium,'Segoe UI',sans-serif!important}
+h1,h2,.card h1,.lobbyb h1{letter-spacing:0!important}.card h1.logo{letter-spacing:.2em!important;padding-left:.2em}
+h3{font-size:13px;letter-spacing:0;text-transform:none;color:#a5b0c0}
+.card,.sheet,.pcard{background:var(--panel);border:0;border-radius:0;clip-path:var(--hull);scrollbar-width:thin}
+#top{background:none;border:0;border-radius:0;box-shadow:none}
+#top::before{content:"";position:absolute;inset:0;z-index:-1;background:rgba(20,25,32,.95);clip-path:polygon(0 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,16px 100%,0 calc(100% - 16px))}
+#hudbar{padding-inline:22px;border-radius:0}#hudarrow{border:0;border-radius:0;background:rgba(20,25,32,.95);clip-path:polygon(0 0,100% 0,calc(100% - 7px) 100%,7px 100%)}
+.row,.dcard,.sqcard,.energy,.ecard,.qa,.lbrow,.refund span,.achtile,.achinfo,.dchip,.dchip .dx,.minichips i,.log .e,.slot,.notice,.warnbox,.empty,.pchip,#toast,#tutbub,#timer,select,input.txt,.kcap,.lconf,.swf .qtip,#hint,#hint button,#dronecv,#lobbycv,#unlcv,.lbrow .rk,.ftab{border-radius:0}
+.row,.dcard,.sqcard,.energy,.qa,.lbrow{border-color:transparent}
+.pchip,#timer{background:rgba(20,25,32,.95);border-color:transparent}
+#hint{background:var(--team);color:var(--ink)}
+.btn{--strip:5px;border:0;border-radius:0;background:linear-gradient(var(--team),var(--team)) left/var(--strip) 100% no-repeat var(--plate);color:#eaf0f8;font:600 13.5px/1.2 var(--f-display);padding:8px 13px 8px 17px;clip-path:var(--cut);transition:background-size .18s ease-out,color .1s .04s}
+.btn.small{font-size:12.5px;padding:5px 10px 5px 14px}
+.btn.quiet{background:linear-gradient(var(--team),var(--team)) left/var(--strip) 100% no-repeat transparent}
+.btn.primary{background:linear-gradient(var(--team),var(--team)) left/100% 100% no-repeat var(--plate);color:var(--ink);font-weight:700}
+.btn.danger{background:repeating-linear-gradient(135deg,#ff5d4c 0 6px,#2a0f0d 6px 12px) left/9px 100% no-repeat #42201f;color:#ffd5cf;padding-left:20px}
+.btn.small.danger{padding-left:17px}
+.btn:focus-visible:not(:disabled){background-size:100% 100%;color:var(--ink);outline:0}
+.btn.danger:focus-visible:not(:disabled){color:#fff;text-shadow:0 0 3px #000,0 0 3px #000,0 1px 2px #000}
+.btn:active:not(:disabled){filter:brightness(.8)}
+@media (hover:hover){
+  .btn:hover:not(:disabled){background-size:100% 100%;color:var(--ink)}
+  .btn.primary:hover:not(:disabled){filter:brightness(1.18)}
+  .btn.danger:hover:not(:disabled){color:#fff;text-shadow:0 0 3px #000,0 0 3px #000,0 1px 2px #000}
+  .seg button:not(.on):hover,.wtabs button:not(.on):hover{color:#fff;background:#3a4556}
+  .x:hover,.qm:hover{background:var(--team);color:var(--ink)}
+}
+.btn:disabled,.btn.primary:disabled,.btn.danger:disabled{opacity:1;background:repeating-linear-gradient(135deg,#252c36 0 5px,#1c222b 5px 10px);color:#7d899a}
+.dbtns .btn{padding-left:9px;padding-right:5px}
+.mbtns{gap:7px}.mrow{gap:7px}
+.mbtns .btn{--strip:9px;text-align:left;font:700 18px/1.2 var(--f-display);letter-spacing:0;text-transform:none;padding:14px 18px 14px 26px;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%);background-color:var(--plate);transition:background-size .2s ease-out,color .1s .05s}
+.mbtns .btn,.mbtns .btn:hover:not(:disabled){box-shadow:none}
+.mbtns .btn.danger{background-size:14px 100%;background-color:#42201f;color:#ffd5cf;padding-left:30px}
+.mbtns .btn.danger:hover,.mbtns .btn.danger:focus-visible{background-size:100% 100%}
+.logo+.mbtns>.btn:first-child{background-size:100% 100%;color:var(--ink);font-size:25px;padding-block:18px}
+.gbtn{background:#fff!important;color:#16191f!important;padding-left:18px!important}
+.seg{border:0;border-radius:0;overflow:visible;gap:3px}
+.seg button,.wtabs button{border:0;border-radius:0;background:var(--plate);color:#b6c1d1;font:600 13.5px/1.2 var(--f-display);padding:8px 15px;clip-path:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,9px 100%,0 calc(100% - 9px))}
+.seg button.on,.wtabs button.on{background:var(--team);color:var(--ink);font-weight:700}
+.seg button:focus-visible,.wtabs button:focus-visible{outline:0;box-shadow:inset 0 0 0 2px #fff}
+.seg.tabs{display:flex;align-items:flex-end;align-self:stretch;gap:0;margin:0 -24px 2px;padding:0 24px;border-bottom:5px solid var(--team)}
+.seg.tabs button{flex:1 1 auto;min-width:0;padding:8px 18px 7px 13px;margin-right:-7px;clip-path:polygon(0 0,calc(100% - 15px) 0,100% 100%,0 100%);transition:padding .12s}
+.seg.tabs button.on{padding-block:13px 9px;position:relative;z-index:1}
+.switch{width:52px;height:24px;border:0;border-radius:0;background:#090c10;clip-path:polygon(0 0,calc(100% - 7px) 0,100% 7px,100% 100%,7px 100%,0 calc(100% - 7px))}
+.switch i{left:3px;top:3px;width:22px;height:18px;border-radius:0;background:#657185;clip-path:inherit;transition:left .13s}
+.switch.on{background:repeating-linear-gradient(135deg,var(--team) 0 4px,#0a1420 4px 8px)}.switch.on i{transform:none;left:27px;background:#fff}
+.switch:focus-visible i{background:var(--volt)}
+.x,.qm,#tutbub .tutx{border:0;border-radius:0;background:var(--plate);color:#cfd8e6;font-family:var(--f-display);clip-path:polygon(0 0,calc(100% - 7px) 0,100% 7px,100% 100%,0 100%)}
+.card>.x,.sheet>.x,.pcard>.x{right:26px;top:14px}
+.h2row{padding-right:52px}h2{padding-right:52px}
+.x:focus-visible,.qm:focus-visible,.qm[aria-expanded="true"]{background:var(--team);color:var(--ink);outline:0}
+.mapctl .btn{padding:0 0 0 4px;font:700 17px var(--f-display)}
+.tpick .btn{padding:0;background:var(--plate)}.tpick .btn.on{box-shadow:none;background:linear-gradient(var(--team),var(--team)) bottom/100% 5px no-repeat #48566a}
+#empireBtn{width:48px;height:46px;padding:0 0 0 5px;border-radius:0;background-color:var(--plate);clip-path:polygon(0 0,100% 0,100% 100%,10px 100%,0 calc(100% - 10px))}
+@media (hover:hover){#empireBtn:hover svg{stroke:var(--ink)}}
+#endturn{font:800 17px/1.2 var(--f-display);letter-spacing:0;text-transform:none;width:186px;padding:13px 34px 13px 20px;clip-path:polygon(0 0,calc(100% - 22px) 0,100% 50%,calc(100% - 22px) 100%,0 100%)}
+input[type=range]{appearance:none;-webkit-appearance:none;height:26px;background:none;accent-color:var(--team)}
+input[type=range]::-webkit-slider-runnable-track{height:8px;background:#090c10}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:24px;margin-top:-8px;background:var(--team);clip-path:polygon(0 0,calc(100% - 6px) 0,100% 6px,100% 100%,0 100%)}
+input[type=range]::-moz-range-track{height:8px;background:#090c10}
+input[type=range]::-moz-range-thumb{width:16px;height:24px;border:0;border-radius:0;background:var(--team);clip-path:polygon(0 0,calc(100% - 6px) 0,100% 6px,100% 100%,0 100%)}
+@media (max-width:760px){.sheet{padding:18px 16px 24px}#hudbar{padding-inline:18px}}
+@media (max-width:420px){.card{padding:20px 18px 24px}.seg.tabs{margin-inline:-18px;padding-inline:10px}.seg.tabs button{padding-inline:9px 16px}.dbtns{gap:4px}.dbtns .btn{font-family:var(--f-body);padding-left:8px;padding-right:3px}.dbtns .btn:disabled{padding-left:3px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
@@ -3737,7 +3803,7 @@ const TUTS={
 
 function renderTop(){
   const p=P(ME);
-  $('#turn').textContent=G.turn;
+  $('#turn').textContent=G.turn;document.documentElement.style.setProperty('--team',p.color);
   // with one of your cut-off tiles selected, the energy chip shows that cluster's own energy instead of the core's
   const cl=G.sel!=null&&G.nodes[G.sel].owner===ME&&!G.conn[ME].has(G.sel)?clusterEnergy(ME,G.sel):null;
   const use=cl?cl.use:energyUse(ME),prod=cl?cl.prod:energyProd(ME),net=Math.round((prod-use)*10)/10;
@@ -4498,38 +4564,53 @@ const DEFAULT_SERVER='wss://colonio-server.onrender.com';
 const SERVER_URL=(()=>{
   try{const q=new URLSearchParams(location.search).get('server');if(q)return q;}catch(e){}
   const h=location.hostname||'';
-  if(/^(localhost|127\.0\.0\.1|\[::1\])$/.test(h)||h.endsWith('.onrender.com')||h.endsWith('.fly.dev')||h.endsWith('.up.railway.app'))
+  if(/^(localhost|127\.0\.0\.1|\[::1\])$/.test(h)||h.endsWith('.workers.dev')||h.endsWith('.onrender.com')||h.endsWith('.fly.dev')||h.endsWith('.up.railway.app'))
     return (location.protocol==='https:'?'wss://':'ws://')+location.host;
   return DEFAULT_SERVER;
 })();
+// the same address for account requests (https), and its host name
+const API_URL=SERVER_URL.replace(/^ws/,'http').replace(/\/(ws)?$/,''),SERVER_HOST=(()=>{try{return new URL(API_URL).host;}catch(e){return '';}})();
 const PIC_OK=/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
 let LOBBY=null,LOBBIES=null,netError='';
 /* ---------- accounts: Google sign-in through Firebase ----------
    users/{uid}: {name, pic, elo, games, tut, created} — Elo, games and score are written only by the game server.
    names/{name}: {uid} — one document per nickname, so two players can never hold the same name (capitals count).
+   On Cloudflare the same data lives in the game server's own database and is reached through /api/ (cloudflare/worker.js).
+   The game asks the server which kind it is, so one copy of the game works with both.
    The claude.ai copy can't reach Firebase, so it stays a guest-only test version. */
-const FB_CONFIG={apiKey:"AIzaSyDdiasH4cwsumx0QYhqMRRnd_ICjzkuPzI",authDomain:"colonio-server.onrender.com",projectId:"jopium-243b1",storageBucket:"jopium-243b1.firebasestorage.app",messagingSenderId:"379443429897",appId:"1:379443429897:web:0891ab92bcf64848672ed8"};
+const FB_CONFIG={apiKey:"AIzaSyDdiasH4cwsumx0QYhqMRRnd_ICjzkuPzI",authDomain:/^(localhost|127\.|\[)/.test(SERVER_HOST)||!SERVER_HOST?"jopium-243b1.firebaseapp.com":SERVER_HOST,projectId:"jopium-243b1",storageBucket:"jopium-243b1.firebasestorage.app",messagingSenderId:"379443429897",appId:"1:379443429897:web:0891ab92bcf64848672ed8"};
 const FB_V='10.12.2';
 const GUEST_ONLY=/[?&]guest=1/.test(location.search)||location.protocol==='file:'||/(^|\.)claude\.ai$|claudeusercontent\.com$|claude\.site$|anthropic\.com$/.test(location.hostname||'');
 const NAME_OK=/^[A-Za-z0-9_]{3,16}$/;
 const Acc={
   state:GUEST_ONLY?'guest':'loading', // loading → out (needs sign-in) → in; or guest
-  m:null,auth:null,db:null,user:null,token:'',unsub:null,
+  m:null,auth:null,db:null,user:null,token:'',unsub:null,api:false,
   async init(){
     if(this.state==='guest')return;
     try{
       const base=`https://www.gstatic.com/firebasejs/${FB_V}/`;
-      const [a,au,fs]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')]);
-      this.m={...a,...au,...fs};
+      const [a,au,cf]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),fetch(API_URL+'/api/ping').then(r=>r.ok?r.json():null).catch(()=>null)]);
+      this.api=!!(cf&&cf.colonio);
+      const fs=this.api?null:await import(base+'firebase-firestore.js');
+      this.m={...a,...au,...(fs||{})};
       const app=a.initializeApp(FB_CONFIG);
-      this.auth=au.getAuth(app);this.db=fs.getFirestore(app); // sign-in is kept on this device until the player signs out
+      this.auth=au.getAuth(app);if(fs)this.db=fs.getFirestore(app); // sign-in is kept on this device until the player signs out
       au.onAuthStateChanged(this.auth,u=>this.onUser(u));
     }catch(e){console.warn('Colonio: accounts unavailable',e);this.state='guest';accChanged();}
   },
+  // one request to the Cloudflare server, signed with this player's current token
+  async call(path,body){
+    const h={};if(this.user)h.authorization='Bearer '+await this.freshToken();if(body)h['content-type']='application/json';
+    const r=await fetch(API_URL+path,{method:body?'POST':'GET',headers:h,body:body?JSON.stringify(body):undefined}),d=await r.json().catch(()=>({}));
+    if(!r.ok){const e=new Error(d.err||'server '+r.status);e.status=r.status;throw e;}
+    return d;
+  },
+  // sign-in tokens last an hour; Firebase hands out a new one when the old one runs out
+  async freshToken(){if(this.user)try{this.token=await this.user.getIdToken();}catch(e){}return this.token;},
   async signIn(){
     const {GoogleAuthProvider,signInWithPopup,signInWithRedirect}=this.m;
     showMenu('signing');
-    try{await signInWithPopup(this.auth,new GoogleAuthProvider());}
+    try{const r=await signInWithPopup(this.auth,new GoogleAuthProvider());if(this.api&&this.state==='out'&&this.user&&this.user.uid===r.user.uid)this.onUser(r.user);}
     catch(e){if(/popup-blocked|operation-not-supported/.test(e.code||''))await signInWithRedirect(this.auth,new GoogleAuthProvider());else{if(!/popup-closed|cancelled-popup/.test(e.code||''))toast(L("Couldn't sign in. Try again.",'Не удалось войти. Попробуйте ещё раз.'),true);showMenu('login');}}
   },
   async signOut(){if(this.auth)await this.m.signOut(this.auth);},
@@ -4538,6 +4619,13 @@ const Acc={
     this.user=u;
     if(!u){this.state='out';profile.uid=null;accChanged();return;}
     this.token=await u.getIdToken();
+    if(this.api){
+      let d=null;
+      for(let i=0;i<4&&!d;i++)try{d=await this.call('/api/me');}catch(e){if(this.user!==u)return;console.warn('Colonio: account not loaded',e);await new Promise(r=>setTimeout(r,800*(i+1)));}
+      if(this.user!==u)return;
+      if(!d){this.state='out';profile.uid=null;toast(L("Couldn't load your account. Try again.",'Не удалось загрузить аккаунт. Попробуйте ещё раз.'),true);accChanged();return;}
+      this.state='in';profile.uid=u.uid;this.apply(d.user);Net.rehello();accChanged(d.fresh||!d.user.tut);return;
+    }
     const {doc,getDoc,onSnapshot}=this.m,ref=doc(this.db,'users',u.uid);
     let snap=await getDoc(ref),fresh=false;
     if(!snap.exists()){await this.create(u.uid);snap=await getDoc(ref);fresh=true;}
@@ -4561,17 +4649,19 @@ const Acc={
   async rename(name){
     if(!NAME_OK.test(name))return L('Use 3 to 16 letters, digits or _.','Используйте от 3 до 16 букв, цифр или _.');
     if(name===profile.name)return '';
+    if(this.api){try{await this.call('/api/name',{name});profile.name=name;saveProfile();Net.rehello();return '';}catch(e){return e.message==='taken'?L('That name is taken. Try another.','Это имя занято. Попробуйте другое.'):L("Couldn't save the name.",'Не удалось сохранить имя.');}}
     const {doc,runTransaction}=this.m,uid=this.user.uid,old=profile.name;
     try{await runTransaction(this.db,async t=>{const nr=doc(this.db,'names',name);if((await t.get(nr)).exists())throw new Error('taken');
       t.set(nr,{uid});t.delete(doc(this.db,'names',old));t.update(doc(this.db,'users',uid),{name});});return '';}
     catch(e){return e.message==='taken'?L('That name is taken. Try another.','Это имя занято. Попробуйте другое.'):L("Couldn't save the name.",'Не удалось сохранить имя.');}
   },
-  async saveTuts(){if(this.state!=='in')return;const {doc,updateDoc}=this.m;try{await updateDoc(doc(this.db,'users',this.user.uid),{tuts:profile.tuts||{}});}catch(e){}},
-  async saveAch(){if(this.state!=='in')return;const {doc,updateDoc}=this.m;try{await updateDoc(doc(this.db,'users',this.user.uid),{ach:profile.ach});}catch(e){console.warn('Colonio: achievements not saved',e);}},
-  async setPic(pic){const {doc,updateDoc}=this.m;await updateDoc(doc(this.db,'users',this.user.uid),{pic});},
-  async tutDone(){if(this.state==='in'){const {doc,updateDoc}=this.m;try{await updateDoc(doc(this.db,'users',this.user.uid),{tut:true});}catch(e){}}profile.tut=true;saveProfile();},
+  async saveTuts(){if(this.state!=='in')return;if(this.api){try{await this.call('/api/me',{tuts:profile.tuts||{}});}catch(e){}return;}const {doc,updateDoc}=this.m;try{await updateDoc(doc(this.db,'users',this.user.uid),{tuts:profile.tuts||{}});}catch(e){}},
+  async saveAch(){if(this.state!=='in')return;if(this.api){try{await this.call('/api/me',{ach:profile.ach});}catch(e){console.warn('Colonio: achievements not saved',e);}return;}const {doc,updateDoc}=this.m;try{await updateDoc(doc(this.db,'users',this.user.uid),{ach:profile.ach});}catch(e){console.warn('Colonio: achievements not saved',e);}},
+  async setPic(pic){if(this.api){await this.call('/api/me',{pic});return;}const {doc,updateDoc}=this.m;await updateDoc(doc(this.db,'users',this.user.uid),{pic});},
+  async tutDone(){if(this.state==='in'&&this.api){try{await this.call('/api/me',{tut:true});}catch(e){}}else if(this.state==='in'){const {doc,updateDoc}=this.m;try{await updateDoc(doc(this.db,'users',this.user.uid),{tut:true});}catch(e){}}profile.tut=true;saveProfile();},
   // the top 100 by Elo (ties: who got there first), plus your own place when you are lower
   async board(){
+    if(this.api)return this.call('/api/board');
     const {collection,query,orderBy,limit,getDocs,where,getCountFromServer,doc,getDoc}=this.m,col=collection(this.db,'users');
     const top=(await getDocs(query(col,orderBy('score','desc'),limit(100)))).docs.map(d=>({uid:d.id,...d.data()}));
     let me=null;
@@ -4596,11 +4686,15 @@ const Net={
   rehello(){if(this.ready&&this.ws)this.raw(helloMsg());},
   connect(){
     if(this.ws)return;
-    let ws;try{ws=new WebSocket(SERVER_URL);}catch(e){netError=L("Can't reach the game server.",'Не удаётся связаться с игровым сервером.');onNetClose();return;}
+    let ws;try{ws=new WebSocket(API_URL.replace(/^http/,'ws')+'/ws');}catch(e){netError=L("Can't reach the game server.",'Не удаётся связаться с игровым сервером.');onNetClose();return;}
     this.ws=ws;netError='';
-    ws.onopen=()=>{this.ready=true;this.raw(helloMsg());for(const m of this.queue.splice(0))this.raw(m);};
+    ws.onopen=async()=>{
+      await Acc.freshToken();if(this.ws!==ws)return; // an old token would leave the match unrated
+      this.ready=true;this.raw(helloMsg());for(const m of this.queue.splice(0))this.raw(m);
+      clearInterval(this.beat);this.beat=setInterval(()=>this.raw({t:'ping'}),25000); // tells the server this player is still here
+    };
     ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch(x){return;}onNet(m);};
-    ws.onclose=()=>{const was=this.ready;this.ready=false;this.ws=null;this.queue=[];if(!was&&!netError)netError=L("Can't reach the game server. Check your internet connection and try again.",'Не удаётся связаться с игровым сервером. Проверьте подключение к интернету и попробуйте снова.');onNetClose();};
+    ws.onclose=()=>{clearInterval(this.beat);const was=this.ready;this.ready=false;this.ws=null;this.queue=[];if(!was&&!netError)netError=L("Can't reach the game server. Check your internet connection and try again.",'Не удаётся связаться с игровым сервером. Проверьте подключение к интернету и попробуйте снова.');onNetClose();};
   },
   raw(m){try{this.ws.send(JSON.stringify(m));}catch(e){}},
   send(m){if(this.ready)this.raw(m);else{this.queue.push(m);this.connect();}},
@@ -4708,7 +4802,7 @@ const ov=$('#overlay');
 let menuFrom='main';
 function closeOverlay(){ov.hidden=true;ov.className='';ov.innerHTML='';ov.dataset.view='';lobbyAnim=null;$('#pchipWrap').innerHTML='';$('#ver').hidden=true;}
 function seg(a,v,cur,l){return `<button type="button" data-a="${a}" data-v="${v}" class="${cur?'on':''}">${l}</button>`;}
-function leaveGame(){if(G&&G.online)Net.leaveRoom();G=null;SNAP=null;myCmds=[];['#top','#mapctl','#bottombar','#hint'].forEach(s=>$(s).hidden=true);$('#alarm').classList.remove('on');$('#modal').hidden=true;$('#techscr').hidden=true;}
+function leaveGame(){if(G&&G.online)Net.leaveRoom();G=null;document.documentElement.style.removeProperty('--team');SNAP=null;myCmds=[];['#top','#mapctl','#bottombar','#hint'].forEach(s=>$(s).hidden=true);$('#alarm').classList.remove('on');$('#modal').hidden=true;$('#techscr').hidden=true;}
 function showMenu(view){
   if(view!=='lobby'&&view!=='signing')lobbyAnim=null;
   requestAnimationFrame(()=>fitText(ov));
